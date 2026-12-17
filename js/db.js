@@ -1,0 +1,283 @@
+/**
+ * LabaSaji IndexedDB Wrapper (LabaSajiDB v1)
+ * Local-first persistent storage with 6 object stores.
+ */
+
+export const DB_NAME = 'LabaSajiDB';
+export const DB_VERSION = 1;
+
+export const STORE_NAMES = [
+  'settings',
+  'ingredients',
+  'subRecipes',
+  'menus',
+  'transactions',
+  'expenses',
+];
+
+export const DEFAULT_SETTINGS = {
+  id: 'main',
+  businessName: 'Usaha Kuliner Anda',
+  phone: '6281234567890',
+  presetId: null,
+  startedEmpty: false,
+  channels: [
+    { key: 'offline', label: 'Offline', commissionPercent: 0, fixedFee: 0 },
+    { key: 'gofood', label: 'GoFood', commissionPercent: 20, fixedFee: 1000 },
+    { key: 'grabfood', label: 'GrabFood', commissionPercent: 20, fixedFee: 0 },
+    { key: 'shopeefood', label: 'ShopeeFood', commissionPercent: 20, fixedFee: 0 },
+  ],
+  envelopes: {
+    modal: 50,
+    owner: 30,
+    emergency: 20,
+  },
+  fixedCostsMonthly: 3500000,
+  targetProfitMonthly: 7500000,
+  openDaysMonthly: 25,
+  updatedAt: new Date().toISOString(),
+};
+
+let dbInstance = null;
+
+function validateStore(storeName) {
+  if (!STORE_NAMES.includes(storeName)) {
+    throw new Error(`Object store tidak dikenal: ${storeName}`);
+  }
+}
+
+/**
+ * Initialize or return cached IDBDatabase instance.
+ */
+export function initDB() {
+  if (dbInstance) {
+    return Promise.resolve(dbInstance);
+  }
+
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) {
+      reject(new Error('Browser ini tidak mendukung IndexedDB.'));
+      return;
+    }
+
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+    request.onupgradeneeded = (event) => {
+      const db = event.target.result;
+      STORE_NAMES.forEach((storeName) => {
+        if (!db.objectStoreNames.contains(storeName)) {
+          db.createObjectStore(storeName, { keyPath: 'id' });
+        }
+      });
+    };
+
+    request.onsuccess = (event) => {
+      dbInstance = event.target.result;
+      dbInstance.onversionchange = () => {
+        dbInstance.close();
+        dbInstance = null;
+      };
+      resolve(dbInstance);
+    };
+
+    request.onerror = (event) => {
+      reject(event.target.error || new Error('Gagal membuka IndexedDB.'));
+    };
+  });
+}
+
+/**
+ * Get all records from an object store.
+ */
+export async function getAll(storeName) {
+  validateStore(storeName);
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const store = tx.objectStore(storeName);
+    const req = store.getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/**
+ * Get a single record by its ID.
+ */
+export async function getById(storeName, id) {
+  validateStore(storeName);
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const store = tx.objectStore(storeName);
+    const req = store.get(id);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/**
+ * Insert or update a single record.
+ */
+export async function put(storeName, data) {
+  validateStore(storeName);
+  if (!data || typeof data !== 'object' || !data.id) {
+    throw new Error(`Data untuk store "${storeName}" wajib memiliki properti "id".`);
+  }
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    const req = store.put(data);
+    req.onsuccess = () => resolve(data);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/**
+ * Insert or update multiple records atomically.
+ */
+export async function bulkPut(storeName, items) {
+  validateStore(storeName);
+  if (!Array.isArray(items)) {
+    throw new Error('bulkPut membutuhkan array items.');
+  }
+  if (items.length === 0) return [];
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    items.forEach((item) => {
+      if (item && typeof item === 'object' && item.id) {
+        store.put(item);
+      }
+    });
+    tx.oncomplete = () => resolve(items);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('Transaksi bulkPut dibatalkan.'));
+  });
+}
+
+/**
+ * Delete a single record by ID.
+ */
+export async function deleteById(storeName, id) {
+  validateStore(storeName);
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    const req = store.delete(id);
+    req.onsuccess = () => resolve(true);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/**
+ * Clear all records from a single object store.
+ */
+export async function clearStore(storeName) {
+  validateStore(storeName);
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    const req = store.clear();
+    req.onsuccess = () => resolve(true);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/**
+ * Clear all 6 object stores.
+ */
+export async function clearAllData() {
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAMES, 'readwrite');
+    STORE_NAMES.forEach((name) => {
+      tx.objectStore(name).clear();
+    });
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/**
+ * Export entire database as a serializable JSON object.
+ */
+export async function exportAllJSON() {
+  const payload = {
+    app: 'LabaSaji',
+    version: DB_VERSION,
+    exportedAt: new Date().toISOString(),
+    data: {},
+  };
+
+  for (const storeName of STORE_NAMES) {
+    payload.data[storeName] = await getAll(storeName);
+  }
+
+  return payload;
+}
+
+/**
+ * Validate and import a JSON backup object, replacing existing data.
+ */
+export async function importAllJSON(jsonData) {
+  if (!jsonData || typeof jsonData !== 'object') {
+    throw new Error('Format file backup tidak valid.');
+  }
+
+  const dataBlock = jsonData.data && typeof jsonData.data === 'object' ? jsonData.data : jsonData;
+
+  const hasKnownStore = STORE_NAMES.some((name) => Array.isArray(dataBlock[name]));
+  if (!hasKnownStore) {
+    throw new Error('File JSON tidak berisi struktur data LabaSaji yang valid.');
+  }
+
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAMES, 'readwrite');
+
+    STORE_NAMES.forEach((storeName) => {
+      const store = tx.objectStore(storeName);
+      store.clear();
+      const records = Array.isArray(dataBlock[storeName]) ? dataBlock[storeName] : [];
+      records.forEach((record) => {
+        if (record && typeof record === 'object' && record.id) {
+          store.put(record);
+        }
+      });
+    });
+
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error || new Error('Gagal mengimpor data ke IndexedDB.'));
+    tx.onabort = () => reject(tx.error || new Error('Proses impor data dibatalkan.'));
+  });
+}
+
+/**
+ * Get main settings merged with defaults.
+ */
+export async function getSettings() {
+  const stored = await getById('settings', 'main');
+  if (!stored) {
+    return {
+      ...DEFAULT_SETTINGS,
+      channels: DEFAULT_SETTINGS.channels.map((c) => ({ ...c })),
+      envelopes: { ...DEFAULT_SETTINGS.envelopes },
+    };
+  }
+  return {
+    ...DEFAULT_SETTINGS,
+    ...stored,
+    channels: Array.isArray(stored.channels) && stored.channels.length
+      ? stored.channels
+      : DEFAULT_SETTINGS.channels.map((c) => ({ ...c })),
+    envelopes: {
+      ...DEFAULT_SETTINGS.envelopes,
+      ...(stored.envelopes || {}),
+    },
+  };
+}

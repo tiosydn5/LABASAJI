@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#047857" />
+  <meta name="description" content="LabaSaji: Aplikasi Anti-Boncos & Kalkulator HPP Local-First PWA khusus UMKM kuliner Indonesia." />
+  <title>LabaSaji - Aplikasi Anti-Boncos &amp; Kalkulator HPP</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23047857'/%3E%3Cpath d='M17 44h30v4H17zm4-5c0-9.5 6-17 11-17s11 7.5 11 17H21zm11-22a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z' fill='%23FFFFFF'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts: Poppins -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Poppins', 'sans-serif'],
+          },
+          colors: {
+            canvas: '#F7F5F0',
+            surface: '#FFFFFF',
+            subtle: '#F3F1EC',
+            borderDefault: '#E7E5E0',
+            borderStrong: '#D6D3CD',
+            ink: '#18181B',
+            inkSecondary: '#52525B',
+            inkMuted: '#71717A',
+            brand: '#047857',
+            brandHover: '#065F46',
+            brandSoft: '#ECFDF5',
+            warn: '#B45309',
+            warnSoft: '#FFFBEB',
+            danger: '#BE123C',
+            dangerSoft: '#FFF1F2',
+            info: '#1D4ED8',
+            infoSoft: '#EFF6FF',
+          },
+          maxWidth: {
+            workspace: '1200px',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+
+  <!-- Custom Design System Styles -->
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body class="bg-canvas text-ink font-sans antialiased selection:bg-brandSoft selection:text-brand">
+
+  <!-- Desktop Top Navigation Bar (>= 1024px) -->
+  <header class="hidden lg:block sticky top-0 z-30 bg-surface border-b border-borderDefault">
+    <div class="max-w-workspace mx-auto px-6 h-16 flex items-center justify-between gap-4">
+      <!-- Left: Brand + Active Business -->
+      <div class="flex items-center gap-3 min-w-0">
+        <a href="#dashboard" class="flex items-center gap-2.5 shrink-0 group" aria-label="Beranda LabaSaji">
+          <span class="w-8 h-8 rounded-[10px] bg-brand text-white flex items-center justify-center font-semibold text-sm tracking-tight" aria-hidden="true">LS</span>
+          <span class="text-[17px] font-semibold tracking-tight text-ink">LabaSaji</span>
+        </a>
+        <span class="h-5 w-px bg-borderDefault shrink-0" aria-hidden="true"></span>
+        <button
+          type="button"
+          id="desktop-business-trigger"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] text-[13px] font-medium text-inkSecondary hover:bg-subtle hover:text-ink transition-colors truncate max-w-[200px]"
+          title="Buka Pengaturan Usaha"
+        >
+          <span id="desktop-business-name" class="truncate">Usaha Kuliner</span>
+          <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-inkMuted shrink-0" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <!-- Center: Segmented Pill Tabs -->
+      <nav aria-label="Navigasi Utama" class="ls-segmented" role="tablist">
+        <button type="button" role="tab" data-route="dashboard" aria-selected="true" class="ls-segmented-btn is-active">
+          <span>Dashboard</span>
+        </button>
+        <button type="button" role="tab" data-route="dapur" aria-selected="false" class="ls-segmented-btn">
+          <span>Dapur &amp; HPP</span>
+        </button>
+        <button type="button" role="tab" data-route="kasir" aria-selected="false" class="ls-segmented-btn">
+          <span>Kasir</span>
+        </button>
+        <button type="button" role="tab" data-route="simulasi" aria-selected="false" class="ls-segmented-btn">
+          <span>Simulasi</span>
+        </button>
+        <button type="button" role="tab" data-route="belanja" aria-selected="false" class="ls-segmented-btn">
+          <span>Belanja</span>
+        </button>
+      </nav>
+
+      <!-- Right: Period Selector + Settings -->
+      <div class="flex items-center gap-2 shrink-0">
+        <label for="desktop-period-select" class="sr-only">Pilih Periode Laporan</label>
+        <select
+          id="desktop-period-select"
+          data-period-select
+          class="h-10 pl-3 pr-8 rounded-[10px] border border-borderDefault bg-surface text-[13px] font-medium text-ink hover:border-borderStrong transition-colors"
+        >
+          <option value="today">Hari Ini</option>
+          <option value="week">Minggu Ini</option>
+          <option value="month">Bulan Ini</option>
+        </select>
+
+        <button
+          type="button"
+          id="desktop-settings-btn"
+          data-open-settings
+          class="w-10 h-10 rounded-[10px] border border-borderDefault bg-surface text-inkSecondary hover:bg-subtle hover:text-ink flex items-center justify-center transition-colors"
+          aria-label="Pengaturan Usaha dan Data"
+          title="Pengaturan"
+        >
+          <i data-lucide="settings" class="w-[18px] h-[18px]" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Top Header (< 1024px) -->
+  <header class="lg:hidden sticky top-0 z-30 bg-surface border-b border-borderDefault">
+    <div class="px-4 h-14 flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-md bg-brand text-white flex items-center justify-center font-semibold text-[11px] shrink-0" aria-hidden="true">LS</span>
+          <span id="mobile-page-title" class="text-[16px] font-semibold text-ink truncate">Dashboard</span>
+        </div>
+        <p id="mobile-business-name" class="text-[11px] font-medium text-inkMuted truncate pl-8 leading-tight">Usaha Kuliner</p>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <label for="mobile-period-select" class="sr-only">Pilih Periode</label>
+        <select
+          id="mobile-period-select"
+          data-period-select
+          class="h-11 px-2.5 rounded-[10px] border border-borderDefault bg-surface text-[12px] font-medium text-ink"
+        >
+          <option value="today">Hari Ini</option>
+          <option value="week">Minggu Ini</option>
+          <option value="month">Bulan Ini</option>
+        </select>
+
+        <button
+          type="button"
+          id="mobile-settings-btn"
+          data-open-settings
+          class="w-11 h-11 rounded-[10px] border border-borderDefault bg-surface text-inkSecondary hover:bg-subtle flex items-center justify-center"
+          aria-label="Pengaturan"
+        >
+          <i data-lucide="settings" class="w-[18px] h-[18px]" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="app-main" class="max-w-workspace mx-auto px-4 lg:px-6 pt-5 lg:pt-6 pb-24 lg:pb-12">
+    <div id="app-view" class="ls-view-enter" aria-live="polite">
+      <!-- Loading State -->
+      <div class="ls-card p-8 flex flex-col items-center justify-center text-center min-h-[260px]">
+        <div class="w-8 h-8 rounded-full border-2 border-borderDefault border-t-brand animate-spin mb-3" aria-hidden="true"></div>
+        <p class="text-[14px] font-medium text-inkSecondary">Memuat data lokal LabaSaji...</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- Mobile Fixed Bottom Tab Bar (< 1024px) -->
+  <nav
+    aria-label="Navigasi Mobile"
+    class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-borderDefault pb-safe"
+  >
+    <div class="grid grid-cols-5 h-16 max-w-lg mx-auto px-1">
+      <button
+        type="button"
+        data-route="dashboard"
+        class="mobile-nav-btn flex flex-col items-center justify-center gap-1 text-brand font-semibold"
+        aria-current="page"
+      >
+        <i data-lucide="layout-grid" class="w-5 h-5" aria-hidden="true"></i>
+        <span class="text-[11px] leading-none">Home</span>
+      </button>
+
+      <button
+        type="button"
+        data-route="dapur"
+        class="mobile-nav-btn flex flex-col items-center justify-center gap-1 text-inkMuted font-medium"
+      >
+        <i data-lucide="chef-hat" class="w-5 h-5" aria-hidden="true"></i>
+        <span class="text-[11px] leading-none">Dapur</span>
+      </button>
+
+      <button
+        type="button"
+        data-route="kasir"
+        class="mobile-nav-btn flex flex-col items-center justify-center gap-0.5 text-inkMuted font-medium"
+      >
+        <span class="w-10 h-10 -mt-3 rounded-full bg-brand text-white flex items-center justify-center border-2 border-surface">
+          <i data-lucide="plus" class="w-5 h-5" aria-hidden="true"></i>
+        </span>
+        <span class="text-[11px] leading-none text-brand font-semibold">Kasir</span>
+      </button>
+
+      <button
+        type="button"
+        data-route="simulasi"
+        class="mobile-nav-btn flex flex-col items-center justify-center gap-1 text-inkMuted font-medium"
+      >
+        <i data-lucide="calculator" class="w-5 h-5" aria-hidden="true"></i>
+        <span class="text-[11px] leading-none">Simulasi</span>
+      </button>
+
+      <button
+        type="button"
+        data-route="belanja"
+        class="mobile-nav-btn flex flex-col items-center justify-center gap-1 text-inkMuted font-medium"
+      >
+        <i data-lucide="shopping-basket" class="w-5 h-5" aria-hidden="true"></i>
+        <span class="text-[11px] leading-none">Belanja</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Settings Modal -->
+  <div
+    id="settings-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-ink/40"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="settings-modal-title"
+  >
+    <div class="ls-card w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-borderDefault flex items-center justify-between gap-3">
+        <div>
+          <h2 id="settings-modal-title" class="text-[17px] font-semibold text-ink">Pengaturan Usaha &amp; Data</h2>
+          <p class="text-[12px] text-inkMuted">Semua data tersimpan lokal di perangkat Anda (IndexedDB).</p>
+        </div>
+        <button
+          type="button"
+          id="close-settings-btn"
+          class="w-10 h-10 rounded-[10px] text-inkMuted hover:bg-subtle hover:text-ink flex items-center justify-center transition-colors"
+          aria-label="Tutup Pengaturan"
+        >
+          <i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div id="settings-modal-body" class="p-5 overflow-y-auto space-y-6">
+        <!-- Rendered dynamically by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div
+    id="toast-container"
+    class="fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-50 flex flex-col gap-2 max-w-[calc(100vw-2rem)] sm:max-w-sm pointer-events-none"
+    aria-live="polite"
+    aria-atomic="true"
+  ></div>
+
+  <!-- Entry Point -->
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
