@@ -34,7 +34,10 @@ export const DEFAULT_SETTINGS = {
   },
   fixedCostsMonthly: 3500000,
   targetProfitMonthly: 7500000,
+  targetProfitDaily: null,
   openDaysMonthly: 25,
+  pinHash: null,
+  lastBackupAt: null,
   updatedAt: new Date().toISOString(),
 };
 
@@ -225,15 +228,35 @@ export async function exportAllJSON() {
  * Validate and import a JSON backup object, replacing existing data.
  */
 export async function importAllJSON(jsonData) {
-  if (!jsonData || typeof jsonData !== 'object') {
-    throw new Error('Format file backup tidak valid.');
+  if (!jsonData || typeof jsonData !== 'object' || Array.isArray(jsonData)) {
+    throw new Error('Format file backup tidak valid (bukan objek JSON).');
   }
 
-  const dataBlock = jsonData.data && typeof jsonData.data === 'object' ? jsonData.data : jsonData;
+  if (jsonData.app && jsonData.app !== 'LabaSaji') {
+    throw new Error('File JSON ini bukan backup resmi LabaSaji.');
+  }
 
-  const hasKnownStore = STORE_NAMES.some((name) => Array.isArray(dataBlock[name]));
-  if (!hasKnownStore) {
+  const dataBlock = jsonData.data && typeof jsonData.data === 'object' && !Array.isArray(jsonData.data)
+    ? jsonData.data
+    : jsonData;
+
+  const presentStores = STORE_NAMES.filter((name) => name in dataBlock);
+  if (presentStores.length === 0) {
     throw new Error('File JSON tidak berisi struktur data LabaSaji yang valid.');
+  }
+
+  // Strictly validate every present store before touching IndexedDB
+  for (const storeName of presentStores) {
+    const list = dataBlock[storeName];
+    if (!Array.isArray(list)) {
+      throw new Error(`Struktur store "${storeName}" korup (harus berupa array).`);
+    }
+    for (let i = 0; i < list.length; i += 1) {
+      const rec = list[i];
+      if (!rec || typeof rec !== 'object' || Array.isArray(rec) || typeof rec.id !== 'string' || !rec.id.trim()) {
+        throw new Error(`Data korup ditemukan pada "${storeName}" baris ke-${i + 1} (ID tidak valid).`);
+      }
+    }
   }
 
   const db = await initDB();
@@ -245,9 +268,7 @@ export async function importAllJSON(jsonData) {
       store.clear();
       const records = Array.isArray(dataBlock[storeName]) ? dataBlock[storeName] : [];
       records.forEach((record) => {
-        if (record && typeof record === 'object' && record.id) {
-          store.put(record);
-        }
+        store.put(record);
       });
     });
 
@@ -280,4 +301,92 @@ export async function getSettings() {
       ...(stored.envelopes || {}),
     },
   };
+}
+
+/**
+ * Safely request persistent local storage so the browser avoids auto-evicting IndexedDB data.
+ */
+export async function ensurePersistentStorage() {
+  try {
+    if (!navigator.storage || typeof navigator.storage.persisted !== 'function') {
+      return { supported: false, persisted: false };
+    }
+    let persisted = await navigator.storage.persisted();
+    if (!persisted && typeof navigator.storage.persist === 'function') {
+      persisted = await navigator.storage.persist();
+    }
+    return { supported: true, persisted: Boolean(persisted) };
+  } catch {
+    return { supported: false, persisted: false };
+  }
+}
+
+/**
+ * Check current storage persistence status without prompting.
+ */
+export async function getStoragePersistenceStatus() {
+  try {
+    if (!navigator.storage || typeof navigator.storage.persisted !== 'function') {
+      return { supported: false, persisted: false };
+    }
+    const persisted = await navigator.storage.persisted();
+    return { supported: true, persisted: Boolean(persisted) };
+  } catch {
+    return { supported: false, persisted: false };
+  }
+}
+
+/**
+ * Export backup JSON via Web Share API File (to WA / Google Drive on mobile) or standard download fallback.
+ * Updates settings.lastBackupAt upon success.
+ */
+export async function shareOrDownloadBackupJSON({ preferShare = true } = {}) {
+  const payload = await exportAllJSON();
+  const jsonText = JSON.stringify(payload, null, 2);
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  const filename = `labasaji-backup-${dateStamp}.json`;
+  const blob = new Blob([jsonText], { type: 'application/json' });
+
+  let method = 'download';
+
+  if (preferShare && typeof navigator.share === 'function' && typeof File === 'function') {
+    try {
+      const file = new File([blob], filename, { type: 'application/json' });
+      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: 'Backup Data LabaSaji',
+          text: `Cadangan data LabaSaji (${dateStamp}). Simpan ke chat WhatsApp sendiri atau Google Drive agar aman.`,
+        });
+        method = 'share';
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        return { ok: false, cancelled: true, filename };
+      }
+      // Fall back to standard download if share fails for any other reason
+      method = 'download';
+    }
+  }
+
+  if (method === 'download') {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  const currentSettings = await getSettings();
+  const nowIso = new Date().toISOString();
+  await put('settings', {
+    ...currentSettings,
+    lastBackupAt: nowIso,
+    updatedAt: nowIso,
+  });
+
+  return { ok: true, method, filename, backedUpAt: nowIso };
 }

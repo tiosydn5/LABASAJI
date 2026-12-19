@@ -4,58 +4,43 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#047857" />
-  <meta name="description" content="LabaSaji: Aplikasi Anti-Boncos & Kalkulator HPP Local-First PWA khusus UMKM kuliner Indonesia." />
-  <title>LabaSaji - Aplikasi Anti-Boncos &amp; Kalkulator HPP</title>
+  <meta name="description" content="Hitung HPP resep beserta faktor susut, tentukan harga jual GoFood/GrabFood/ShopeeFood yang aman, dan catat kasir auto-potong stok secara offline. Khusus UMKM kuliner Indonesia." />
+  <title>LabaSaji — Aplikasi Anti-Boncos &amp; Kalkulator HPP UMKM Kuliner</title>
 
+  <!-- Open Graph (WhatsApp, Threads, Facebook) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="id_ID" />
+  <meta property="og:site_name" content="LabaSaji" />
+  <meta property="og:title" content="LabaSaji — Hitung HPP Resep, Harga Ojol &amp; Kasir Anti-Boncos" />
+  <meta property="og:description" content="Aplikasi UMKM Kuliner • Bayar Sekali • Jalan Offline. Hitung HPP resep, harga aman Ojol, auto-potong stok, dan rapor bulanan PDF." />
+  <meta property="og:url" content="https://labasaji.my.id/" />
+  <meta property="og:image" content="https://labasaji.my.id/assets/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="LabaSaji — Hitung HPP Resep, Harga Ojol &amp; Kasir Anti-Boncos" />
+  <meta name="twitter:description" content="Aplikasi UMKM Kuliner • Bayar Sekali • Jalan Offline. Kalkulator HPP, harga Ojol aman, dan kasir anti-boncos." />
+  <meta name="twitter:image" content="https://labasaji.my.id/assets/og-image.png" />
+
+  <!-- Apple PWA & Icons -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="LabaSaji" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23047857'/%3E%3Cpath d='M17 44h30v4H17zm4-5c0-9.5 6-17 11-17s11 7.5 11 17H21zm11-22a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z' fill='%23FFFFFF'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
 
-  <!-- Google Fonts: Poppins -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Local Compiled Tailwind CSS (Zero CDN Dependency) -->
+  <link rel="stylesheet" href="./css/tailwind.css" />
 
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Poppins', 'sans-serif'],
-          },
-          colors: {
-            canvas: '#F7F5F0',
-            surface: '#FFFFFF',
-            subtle: '#F3F1EC',
-            borderDefault: '#E7E5E0',
-            borderStrong: '#D6D3CD',
-            ink: '#18181B',
-            inkSecondary: '#52525B',
-            inkMuted: '#71717A',
-            brand: '#047857',
-            brandHover: '#065F46',
-            brandSoft: '#ECFDF5',
-            warn: '#B45309',
-            warnSoft: '#FFFBEB',
-            danger: '#BE123C',
-            dangerSoft: '#FFF1F2',
-            info: '#1D4ED8',
-            infoSoft: '#EFF6FF',
-          },
-          maxWidth: {
-            workspace: '1200px',
-          }
-        }
-      }
-    };
-  </script>
-
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest" defer></script>
-
-  <!-- Custom Design System Styles -->
+  <!-- Custom Design System & Self-Hosted Poppins Font -->
   <link rel="stylesheet" href="./css/style.css" />
+
+  <!-- Local Lucide Icons -->
+  <script src="./js/vendor/lucide.min.js" defer></script>
 </head>
 <body class="bg-canvas text-ink font-sans antialiased selection:bg-brandSoft selection:text-brand">
 
@@ -72,11 +57,20 @@
         <button
           type="button"
           id="desktop-business-trigger"
-          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] text-[13px] font-medium text-inkSecondary hover:bg-subtle hover:text-ink transition-colors truncate max-w-[200px]"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] text-[13px] font-medium text-inkSecondary hover:bg-subtle hover:text-ink transition-colors truncate max-w-[180px]"
           title="Buka Pengaturan Usaha"
         >
           <span id="desktop-business-name" class="truncate">Usaha Kuliner</span>
           <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-inkMuted shrink-0" aria-hidden="true"></i>
+        </button>
+        <button
+          type="button"
+          id="desktop-plan-badge"
+          data-open-upgrade
+          class="ls-pill ls-pill-neutral hover:border-borderStrong border border-borderDefault transition-colors shrink-0"
+          title="Status Lisensi LabaSaji"
+        >
+          Lite
         </button>
       </div>
 
@@ -130,11 +124,19 @@
   <header class="lg:hidden sticky top-0 z-30 bg-surface border-b border-borderDefault">
     <div class="px-4 h-14 flex items-center justify-between gap-2">
       <div class="min-w-0">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5">
           <span class="w-6 h-6 rounded-md bg-brand text-white flex items-center justify-center font-semibold text-[11px] shrink-0" aria-hidden="true">LS</span>
-          <span id="mobile-page-title" class="text-[16px] font-semibold text-ink truncate">Dashboard</span>
+          <span id="mobile-page-title" class="text-[15px] font-semibold text-ink truncate">Dashboard</span>
+          <button
+            type="button"
+            id="mobile-plan-badge"
+            data-open-upgrade
+            class="ls-pill ls-pill-neutral !py-0.5 !px-2 !text-[10px] shrink-0"
+          >
+            Lite
+          </button>
         </div>
-        <p id="mobile-business-name" class="text-[11px] font-medium text-inkMuted truncate pl-8 leading-tight">Usaha Kuliner</p>
+        <p id="mobile-business-name" class="text-[11px] font-medium text-inkMuted truncate pl-7 leading-tight">Usaha Kuliner</p>
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
@@ -266,6 +268,9 @@
     aria-live="polite"
     aria-atomic="true"
   ></div>
+
+  <!-- Print Sheet Root (visible only in @media print) -->
+  <div id="print-sheet-root" aria-hidden="true"></div>
 
   <!-- Entry Point -->
   <script type="module" src="./js/app.js"></script>

@@ -24,6 +24,37 @@ export function formatRupiah(value, { compact = false } = {}) {
 }
 
 /**
+ * Format unit cost with up to 2 decimals only when needed (e.g. Rp 50 or Rp 37,89).
+ */
+export function formatUnitCost(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num === 0) return 'Rp 0';
+  const abs = Math.abs(num);
+  const sign = num < 0 ? '-' : '';
+  if (abs >= 100 || Number.isInteger(abs)) {
+    const rounded = Math.round(abs);
+    return `${sign}Rp ${rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+  }
+  const fixed = (Math.round(abs * 100) / 100).toString();
+  const [intPart, decPart] = fixed.split('.');
+  const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return decPart ? `${sign}Rp ${formattedInt},${decPart}` : `${sign}Rp ${formattedInt}`;
+}
+
+/**
+ * Format plain quantity numbers with Indonesian thousand separator (e.g. 1.250 or 800,5).
+ */
+export function formatNumber(value, maxDecimals = 2) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return '0';
+  const factor = 10 ** maxDecimals;
+  const rounded = Math.round(num * factor) / factor;
+  const [intPart, decPart] = String(rounded).split('.');
+  const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return decPart ? `${formattedInt},${decPart}` : formattedInt;
+}
+
+/**
  * Format percentage cleanly.
  */
 export function formatPercent(value, { showSign = false, decimals = 0 } = {}) {
@@ -163,11 +194,12 @@ export function getMarginBadgeMeta(status) {
  * Calculate real net profit & margin for a menu on a specific sales channel.
  */
 export function calculateMenuMargin(menu, channelKey, settings) {
-  const hpp = Number(menu?.hpp) || 0;
-  const price = Number(menu?.prices?.[channelKey]) || 0;
+  const hpp = Math.max(0, Number(menu?.hpp) || 0);
+  const price = Math.max(0, Number(menu?.prices?.[channelKey]) || 0);
   const channel = getChannelConfig(settings, channelKey);
-  const commissionFee = price * ((Number(channel.commissionPercent) || 0) / 100);
-  const fixedFee = price > 0 ? Number(channel.fixedFee) || 0 : 0;
+  const commPct = Math.min(95, Math.max(0, Number(channel.commissionPercent) || 0));
+  const commissionFee = price * (commPct / 100);
+  const fixedFee = price > 0 ? Math.max(0, Number(channel.fixedFee) || 0) : 0;
   const channelFee = Math.round(commissionFee + fixedFee);
   const netRevenue = Math.max(0, price - channelFee);
   const netProfit = netRevenue - hpp;
@@ -223,6 +255,52 @@ export function buildWhatsAppTagihText(tx, settings) {
     `Total: *${formatRupiah(tx.totalRevenue)}*`,
     '',
     'Terima kasih banyak atas kerja samanya.',
+  ].join('\n');
+}
+
+/**
+ * Normalize Indonesian phone number to wa.me international format (628...).
+ * Examples: "0812-3456-7890" -> "6281234567890", "+62 812..." -> "62812..."
+ */
+export function normalizeIndonesianPhone(phone) {
+  if (!phone) return '';
+  let digits = String(phone).replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) {
+    digits = `62${digits.slice(1)}`;
+  } else if (digits.startsWith('8')) {
+    digits = `62${digits}`;
+  }
+  return digits;
+}
+
+/**
+ * Build a safe wa.me link with normalized phone and URL-encoded message.
+ */
+export function buildWhatsAppUrl(phone, text) {
+  const normalized = normalizeIndonesianPhone(phone);
+  const encoded = encodeURIComponent(text || '');
+  return normalized ? `https://wa.me/${normalized}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+}
+
+/**
+ * Build a clean WhatsApp shopping/restock list text.
+ */
+export function buildWhatsAppShoppingListText(items, totalEstimate, settings) {
+  const business = settings?.businessName || 'LabaSaji';
+  const today = formatDate(new Date().toISOString(), 'date');
+  const lines = (items || []).map((item, idx) => {
+    const qtyText = `${formatNumber(item.totalPurchaseQty)} ${item.purchaseUnit}`;
+    return `${idx + 1}. ${item.name} — ${qtyText} (${item.packs} paket) ≈ ${formatRupiah(item.subtotal)}`;
+  });
+
+  return [
+    `*Daftar Belanja ${business}*`,
+    `Tanggal: ${today}`,
+    '',
+    ...lines,
+    '',
+    `*Estimasi Total: ${formatRupiah(totalEstimate)}*`,
   ].join('\n');
 }
 

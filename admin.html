@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#047857" />
+  <title>Admin Generator Lisensi — LabaSaji</title>
+
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="stylesheet" href="./css/tailwind.css" />
+  <link rel="stylesheet" href="./css/style.css" />
+  <script src="./js/vendor/lucide.min.js" defer></script>
+</head>
+<body class="bg-canvas text-ink font-sans antialiased">
+  <header class="sticky top-0 z-30 bg-surface border-b border-borderDefault">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-8 h-8 rounded-[10px] bg-brand text-white flex items-center justify-center font-semibold text-sm shrink-0">LS</span>
+        <div class="min-w-0">
+          <h1 class="text-[15px] font-semibold text-ink truncate leading-tight">LabaSaji Admin</h1>
+          <p class="text-[11px] text-inkMuted truncate">Generator Kode Lisensi Manual</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="./index.html" class="ls-btn-secondary !min-h-[36px] px-3 text-[12px] no-underline">
+          Buka Aplikasi
+        </a>
+        <button type="button" id="btn-admin-lock" class="ls-btn-danger !min-h-[36px] px-3 text-[12px] hidden">
+          <i data-lucide="lock" class="w-3.5 h-3.5" aria-hidden="true"></i>
+          <span>Kunci Halaman</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <!-- Section 1: Admin Secret Gate -->
+    <section id="admin-auth-card" class="ls-card p-5 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 class="text-[16px] font-semibold text-ink">Kunci Akses Owner</h2>
+          <p class="text-[12px] text-inkMuted mt-0.5">
+            Masukkan <code class="bg-subtle px-1.5 py-0.5 rounded text-[11px]">ADMIN_API_SECRET</code> dari Vercel Environment Variables. Hanya disimpan sementara di sesi tab ini.
+          </p>
+        </div>
+        <span id="admin-auth-badge" class="ls-pill ls-pill-neutral shrink-0">Terkunci</span>
+      </div>
+
+      <form id="admin-secret-form" class="flex flex-col sm:flex-row gap-2.5">
+        <input
+          id="input-admin-secret"
+          type="password"
+          required
+          autocomplete="off"
+          placeholder="Masukkan ADMIN_API_SECRET..."
+          class="ls-input flex-1"
+        />
+        <button type="submit" id="btn-save-secret" class="ls-btn-primary shrink-0">
+          Buka Generator
+        </button>
+      </form>
+      <p id="admin-auth-feedback" class="text-[12px] hidden tabular-nums"></p>
+    </section>
+
+    <!-- Section 2: Generator Form (Hidden until secret entered) -->
+    <section id="admin-generator-card" class="ls-card p-5 space-y-4 hidden">
+      <div>
+        <h2 class="text-[16px] font-semibold text-ink">Buat Kode Lisensi Baru</h2>
+        <p class="text-[12px] text-inkMuted mt-0.5">
+          Cocok untuk uji coba, reviewer, transaksi transfer WA langsung, atau isi pool kode Mayar.id.
+        </p>
+      </div>
+
+      <form id="admin-generate-form" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="gen-count" class="block text-[12px] font-medium text-inkSecondary mb-1">Jumlah Kode (1–100)</label>
+            <input id="gen-count" type="number" required min="1" max="100" value="1" class="ls-input tabular-nums" />
+          </div>
+          <div>
+            <label for="gen-max-devices" class="block text-[12px] font-medium text-inkSecondary mb-1">Kuota Perangkat</label>
+            <input id="gen-max-devices" type="number" required min="1" max="50" value="8" class="ls-input tabular-nums" />
+          </div>
+          <div>
+            <label for="gen-plan" class="block text-[12px] font-medium text-inkSecondary mb-1">Paket / Plan</label>
+            <select id="gen-plan" class="ls-input">
+              <option value="lifetime" selected>Lifetime</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="gen-note" class="block text-[12px] font-medium text-inkSecondary mb-1">Catatan / Nama Pembeli (Opsional)</label>
+          <input id="gen-note" type="text" maxlength="120" placeholder="Contoh: Transfer WA — Warung Kopi Maju" class="ls-input" />
+        </div>
+
+        <button type="submit" id="btn-generate-submit" class="ls-btn-primary w-full">
+          <i data-lucide="key-round" class="w-4 h-4" aria-hidden="true"></i>
+          <span>Generate Kode Lisensi</span>
+        </button>
+      </form>
+      <p id="admin-gen-feedback" class="text-[12px] hidden tabular-nums"></p>
+    </section>
+
+    <!-- Section 3: Generated Results -->
+    <section id="admin-result-card" class="ls-card p-5 space-y-4 hidden">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-borderDefault">
+        <div>
+          <h2 class="text-[15px] font-semibold text-ink">Kode Lisensi Berhasil Dibuat</h2>
+          <p id="admin-result-meta" class="text-[12px] text-inkMuted tabular-nums"></p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="btn-copy-all-codes" class="ls-btn-secondary !min-h-[36px] text-[12px] px-3">
+            <i data-lucide="copy" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            <span>Salin Semua Kode</span>
+          </button>
+          <button type="button" id="btn-copy-wa-template" class="ls-btn-primary !min-h-[36px] text-[12px] px-3">
+            <i data-lucide="message-circle" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            <span>Salin Template Pesan WA</span>
+          </button>
+        </div>
+      </div>
+
+      <pre id="admin-codes-output" class="p-4 rounded-[12px] bg-subtle border border-borderDefault text-[14px] font-semibold text-ink tracking-wider tabular-nums whitespace-pre-wrap select-all"></pre>
+    </section>
+  </main>
+
+  <div id="toast-container" class="fixed bottom-6 right-4 z-50 flex flex-col gap-2 max-w-[calc(100vw-2rem)] sm:max-w-sm pointer-events-none" aria-live="polite"></div>
+
+  <script type="module" src="./js/admin.js"></script>
+</body>
+</html>

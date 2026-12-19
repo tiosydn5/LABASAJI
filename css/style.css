@@ -1,3 +1,33 @@
+/* Self-Hosted Poppins Font (Local-First Offline Ready) */
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/poppins-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../assets/fonts/poppins-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../assets/fonts/poppins-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../assets/fonts/poppins-700.woff2') format('woff2');
+}
+
 :root {
   /* Surface & Neutrals */
   --bg-canvas: #F7F5F0;
@@ -156,6 +186,26 @@ input:disabled {
 
 .ls-btn-danger:hover:not(:disabled) {
   background-color: #FFE4E6;
+}
+
+.ls-btn-danger-solid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background-color: var(--status-danger);
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background-color 150ms ease;
+}
+
+.ls-btn-danger-solid:hover:not(:disabled) {
+  background-color: #9F1239;
 }
 
 .ls-btn-ghost {
@@ -356,5 +406,40 @@ input:disabled {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Clean Print Mode (Kartu SOP Dapur & Rapor Bisnis Bulanan A4) */
+#print-sheet-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body {
+    background: #FFFFFF !important;
+    color: #18181B !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body > *:not(#print-sheet-root) {
+    display: none !important;
+  }
+
+  #print-sheet-root {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  #print-sheet-root .sop-print-sheet,
+  #print-sheet-root .a4-report-sheet {
+    border: none !important;
+    padding: 0 !important;
+    box-shadow: none !important;
   }
 }

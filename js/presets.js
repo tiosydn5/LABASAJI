@@ -4,6 +4,7 @@
  */
 
 import { DEFAULT_SETTINGS, clearAllData, put, bulkPut } from './db.js';
+import { calculateIngredientCost, calculateSubRecipeCost, calculateMenuHpp } from './hppEngine.js';
 
 export const PRESET_META = [
   {
@@ -44,9 +45,14 @@ function daysAgo(days, hour = 13) {
   return d.toISOString();
 }
 
-function makeIngredient({ id, name, category, purchasePrice, purchaseQty, purchaseUnit, usageUnit, conversionFactor = 1, yieldPercent = 100, stock, minStock }) {
-  const effectiveQty = purchaseQty * conversionFactor * (yieldPercent / 100);
-  const unitCost = effectiveQty > 0 ? Math.round((purchasePrice / effectiveQty) * 100) / 100 : 0;
+function makeIngredient({ id, name, category, purchasePrice, purchaseQty, purchaseUnit, usageUnit, yieldPercent = 100, stock, minStock }) {
+  const { unitCost } = calculateIngredientCost({
+    purchasePrice,
+    purchaseQty,
+    purchaseUnit,
+    usageUnit,
+    yieldPercent,
+  });
   return {
     id,
     name,
@@ -61,6 +67,21 @@ function makeIngredient({ id, name, category, purchasePrice, purchaseQty, purcha
     minStock,
     updatedAt: new Date().toISOString(),
   };
+}
+
+function syncPresetCosts(ingredients, subRecipes, menus) {
+  const ingMap = new Map(ingredients.map((i) => [i.id, i]));
+  const syncedSubRecipes = subRecipes.map((sr) => {
+    const calc = calculateSubRecipeCost(sr, ingMap);
+    return { ...sr, totalCost: calc.totalCost, unitCost: calc.unitCost };
+  });
+  const srMap = new Map(syncedSubRecipes.map((sr) => [sr.id, sr]));
+  const syncedMenus = menus.map((menu) => {
+    const withPortions = { portions: 1, ...menu };
+    const calc = calculateMenuHpp(withPortions, ingMap, srMap);
+    return { ...withPortions, hpp: calc.hpp };
+  });
+  return { subRecipes: syncedSubRecipes, menus: syncedMenus };
 }
 
 function buildTransaction({ id, date, channel, items, paymentMethod, customerName = '', customerPhone = '', isPaid = true }) {
@@ -638,9 +659,17 @@ function createBakeryPreset() {
 }
 
 export function getPresetData(presetId) {
-  if (presetId === 'ricebowl') return createRiceBowlPreset();
-  if (presetId === 'bakery') return createBakeryPreset();
-  return createKopiPreset();
+  let preset;
+  if (presetId === 'ricebowl') preset = createRiceBowlPreset();
+  else if (presetId === 'bakery') preset = createBakeryPreset();
+  else preset = createKopiPreset();
+
+  const synced = syncPresetCosts(preset.ingredients, preset.subRecipes, preset.menus);
+  return {
+    ...preset,
+    subRecipes: synced.subRecipes,
+    menus: synced.menus,
+  };
 }
 
 /**

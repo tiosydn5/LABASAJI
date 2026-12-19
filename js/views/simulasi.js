@@ -1,0 +1,788 @@
+/**
+ * LabaSaji Simulasi View Controller (Phase 4)
+ * 4 Sub-Tab Segmented Pill:
+ * 1. Simulator Promo & Diskon
+ * 2. Kalkulator Paket Bundling
+ * 3. Target Cuan & BEP Harian (syncs targetProfitDaily to Dashboard)
+ * 4. Kalkulator Borongan / Katering
+ * + Quick access to 2x2 Menu Engineering Matrix ("Andalan vs Beban").
+ */
+
+import { getAll, getSettings, put } from '../db.js';
+import {
+  simulatePromo,
+  simulateBundling,
+  calculateBepAndTarget,
+} from '../simEngine.js';
+import { renderSimBoronganTab } from './simBorongan.js';
+import { openMenuMatrixModal } from './menuMatrix.js';
+import { isPro } from '../license.js';
+import { renderProFeatureLockCard } from './upgradeModal.js';
+import { safeNum } from '../hppEngine.js';
+import {
+  escapeHtml,
+  formatRupiah,
+  formatNumber,
+  formatPercent,
+  getChannelLabel,
+  getMarginBadgeMeta,
+  calculateMenuMargin,
+  showToast,
+  refreshIcons,
+} from '../utils.js';
+
+let activeSimTab = 'promo';
+const CHANNEL_ORDER = ['offline', 'gofood', 'grabfood', 'shopeefood'];
+
+const promoState = {
+  menuId: '',
+  channelKey: 'gofood',
+  promoType: 'percent', // 'percent' | 'rp' | 'bogo'
+  promoValue: 20,
+};
+
+const bundlingState = {
+  selectedIds: [],
+  channelKey: 'offline',
+  bundlePrice: 0,
+  manualPrice: false,
+};
+
+const bepState = {
+  customAvgProfit: '',
+  customAvgPrice: '',
+};
+
+export function setSimulasiSubTab(tab) {
+  if (['promo', 'bundling', 'bep', 'borongan'].includes(tab)) {
+    activeSimTab = tab;
+  }
+}
+
+/**
+ * Sub-Tab 1: Simulator Promo & Diskon (Cek Boncos)
+ */
+function renderPromoSubTab(container, { menus, settings }) {
+  if (menus.length === 0) {
+    container.innerHTML = `
+      <div class="ls-card p-8 text-center">
+        <p class="text-[15px] font-semibold text-ink">Belum ada menu untuk disimulasikan</p>
+        <p class="text-[13px] text-inkSecondary mt-1">Tambahkan resep menu di tab Dapur &amp; HPP agar bisa menguji promo &amp; diskon.</p>
+      </div>
+    `;
+    return;
+  }
+
+  const sortedMenus = [...menus].sort((a, b) => a.name.localeCompare(b.name, 'id'));
+  if (!promoState.menuId || !sortedMenus.some((m) => m.id === promoState.menuId)) {
+    promoState.menuId = sortedMenus[0].id;
+  }
+
+  const menu = sortedMenus.find((m) => m.id === promoState.menuId);
+  const sim = simulatePromo({
+    menu,
+    channelKey: promoState.channelKey,
+    promoType: promoState.promoType,
+    promoValue: promoState.promoValue,
+    settings,
+  });
+
+  const statusMeta = getMarginBadgeMeta(sim.status);
+
+  container.innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Left: Controls -->
+      <section class="ls-card p-5 lg:col-span-5 space-y-4">
+        <div>
+          <h2 class="text-[15px] font-semibold text-ink">Uji Promo &amp; Diskon Sebelum Tayang</h2>
+          <p class="text-[12px] text-inkMuted mt-0.5">Pastikan diskon Ojol atau promo Buy 1 Get 1 tidak membuat Anda rugi.</p>
+        </div>
+
+        <div>
+          <label for="sim-promo-menu" class="block text-[12px] font-medium text-inkSecondary mb-1">Pilih Menu</label>
+          <select id="sim-promo-menu" class="ls-input">
+            ${sortedMenus
+              .map((m) => `<option value="${escapeHtml(m.id)}" ${m.id === menu.id ? 'selected' : ''}>${escapeHtml(m.name)} (HPP ${formatRupiah(m.hpp)})</option>`)
+              .join('')}
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[12px] font-medium text-inkSecondary mb-1">Channel Penjualan</label>
+          <div class="grid grid-cols-2 gap-1.5">
+            ${CHANNEL_ORDER.map(
+              (key) => `
+                <button
+                  type="button"
+                  data-promo-ch="${key}"
+                  class="px-3 py-2 rounded-[10px] border text-[12px] font-medium transition-colors ${
+                    promoState.channelKey === key
+                      ? 'border-brand bg-brandSoft text-brand font-semibold'
+                      : 'border-borderDefault bg-surface text-inkSecondary hover:bg-subtle'
+                  }"
+                >
+                  ${escapeHtml(getChannelLabel(key))}
+                </button>
+              `
+            ).join('')}
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[12px] font-medium text-inkSecondary mb-1">Skema Promo</label>
+          <div class="grid grid-cols-3 gap-1.5">
+            ${[
+              { id: 'percent', label: 'Diskon %' },
+              { id: 'rp', label: 'Potongan Rp' },
+              { id: 'bogo', label: 'Buy 1 Get 1' },
+            ]
+              .map(
+                (t) => `
+                  <button
+                    type="button"
+                    data-promo-type="${t.id}"
+                    class="px-2.5 py-2 rounded-[10px] border text-[12px] font-medium transition-colors ${
+                      promoState.promoType === t.id
+                        ? 'border-brand bg-brandSoft text-brand font-semibold'
+                        : 'border-borderDefault bg-surface text-inkSecondary hover:bg-subtle'
+                    }"
+                  >
+                    ${t.label}
+                  </button>
+                `
+              )
+              .join('')}
+          </div>
+        </div>
+
+        ${
+          promoState.promoType !== 'bogo'
+            ? `
+              <div>
+                <label for="sim-promo-val" class="block text-[12px] font-medium text-inkSecondary mb-1">
+                  ${promoState.promoType === 'percent' ? 'Besar Diskon (%)' : 'Nominal Potongan (Rp)'}
+                </label>
+                <input
+                  id="sim-promo-val"
+                  type="number"
+                  min="0"
+                  max="${promoState.promoType === 'percent' ? 100 : sim.normalPrice}"
+                  step="${promoState.promoType === 'percent' ? 5 : 500}"
+                  value="${promoState.promoValue}"
+                  class="ls-input tabular-nums"
+                />
+              </div>
+            `
+            : `
+              <div class="p-3 rounded-[10px] bg-subtle border border-borderDefault text-[12px] text-inkSecondary">
+                <strong>Skema Buy 1 Get 1:</strong> Pelanggan membayar 1 porsi (${formatRupiah(sim.normalPrice)}) dan menerima 2 porsi (2× HPP = <strong class="tabular-nums">${formatRupiah(sim.effectiveHpp)}</strong>).
+              </div>
+            `
+        }
+      </section>
+
+      <!-- Right: Live Comparison Result -->
+      <section class="ls-card p-5 lg:col-span-7 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-borderDefault">
+          <div>
+            <p class="text-[12px] font-medium text-inkMuted">Hasil Simulasi Promo (${escapeHtml(getChannelLabel(promoState.channelKey))})</p>
+            <h3 class="text-[17px] font-semibold text-ink mt-0.5">${escapeHtml(menu.name)}</h3>
+          </div>
+          <span class="${statusMeta.pillClass} !text-[12px] !px-3 !py-1 tabular-nums">
+            Status: ${sim.statusLabel} (${formatPercent(sim.promoMargin)})
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-4 rounded-[12px] bg-subtle/60 border border-borderDefault space-y-2 tabular-nums">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-inkMuted">Kondisi Normal</p>
+            <div class="flex justify-between text-[13px]">
+              <span class="text-inkSecondary">Harga Jual</span>
+              <strong class="text-ink">${formatRupiah(sim.normalPrice)}</strong>
+            </div>
+            <div class="flex justify-between text-[13px]">
+              <span class="text-inkSecondary">HPP / Porsi</span>
+              <span class="text-ink">${formatRupiah(menu.hpp)}</span>
+            </div>
+            <div class="flex justify-between text-[13px]">
+              <span class="text-inkSecondary">Potongan Aplikasi</span>
+              <span class="text-danger">-${formatRupiah(sim.normalChannelFee)}</span>
+            </div>
+            <div class="pt-2 border-t border-borderDefault flex justify-between text-[14px]">
+              <span class="font-semibold text-inkSecondary">Profit Normal</span>
+              <strong class="text-brand">${formatRupiah(sim.normalProfit)} (${formatPercent(sim.normalMargin)})</strong>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-[12px] border space-y-2 tabular-nums ${
+            sim.status === 'boncos'
+              ? 'bg-dangerSoft/60 border-[#FECDD3]'
+              : sim.status === 'waspada'
+                ? 'bg-warnSoft/60 border-[#FDE68A]'
+                : 'bg-brandSoft/50 border-[#A7F3D0]'
+          }">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-inkSecondary">Setelah Promo</p>
+            <div class="flex justify-between text-[13px]">
+              <span class="text-inkSecondary">Harga Promo</span>
+              <strong class="text-ink">${formatRupiah(sim.promoPrice)}</strong>
+            </div>
+            <div class="flex justify-between text-[13px]">
+              <span class="text-inkSecondary">HPP Ditanggung</span>
+              <span class="text-ink">${formatRupiah(sim.effectiveHpp)}</span>
+            </div>
+            <div class="flex justify-between text-[13px]">
+              <span class="text-inkSecondary">Potongan Aplikasi</span>
+              <span class="text-danger">-${formatRupiah(sim.promoChannelFee)}</span>
+            </div>
+            <div class="pt-2 border-t border-borderDefault flex justify-between text-[14px]">
+              <span class="font-semibold text-inkSecondary">Profit Promo</span>
+              <strong class="${sim.promoProfit < 0 ? 'text-danger' : sim.status === 'sehat' ? 'text-brand' : 'text-warn'}">
+                ${formatRupiah(sim.promoProfit)} (${formatPercent(sim.promoMargin)})
+              </strong>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-[12px] text-inkSecondary leading-relaxed">
+          ${
+            sim.promoProfit < 0
+              ? `<strong class="text-danger">Awas Boncos!</strong> Setiap transaksi promo ini Anda nombok <strong class="tabular-nums">${formatRupiah(Math.abs(sim.promoProfit))}</strong>. Turunkan persentase diskon atau pakai skema bundling.`
+              : sim.status === 'waspada'
+                ? `<strong class="text-warn">Margin Tipis (${formatPercent(sim.promoMargin)}).</strong> Promo masih untung ${formatRupiah(sim.promoProfit)}, tapi pastikan volume penjualan naik atau batasi kuota harian.`
+                : `<strong class="text-brand">Promo Aman!</strong> Margin tetap sehat di ${formatPercent(sim.promoMargin)} dengan profit bersih ${formatRupiah(sim.promoProfit)} per transaksi.`
+          }
+        </p>
+        <p class="text-[11px] text-inkMuted leading-relaxed pt-2 border-t border-borderDefault">
+          Tarif bawaan adalah estimasi awal dan dapat berbeda sesuai kontrak merchant, PPN, atau program promo masing-masing platform. Sesuaikan di Pengaturan agar hitungan akurat.
+        </p>
+      </section>
+    </div>
+  `;
+
+  const rerender = () => renderPromoSubTab(container, { menus, settings });
+
+  container.querySelector('#sim-promo-menu')?.addEventListener('change', (e) => {
+    promoState.menuId = e.target.value;
+    rerender();
+  });
+
+  container.querySelectorAll('[data-promo-ch]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      promoState.channelKey = btn.dataset.promoCh;
+      rerender();
+    });
+  });
+
+  container.querySelectorAll('[data-promo-type]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      promoState.promoType = btn.dataset.promoType;
+      if (promoState.promoType === 'percent' && promoState.promoValue > 100) promoState.promoValue = 20;
+      if (promoState.promoType === 'rp' && promoState.promoValue <= 100) promoState.promoValue = 3000;
+      rerender();
+    });
+  });
+
+  container.querySelector('#sim-promo-val')?.addEventListener('change', (e) => {
+    promoState.promoValue = Math.max(0, safeNum(e.target.value, 0));
+    rerender();
+  });
+}
+
+/**
+ * Sub-Tab 2: Kalkulator Paket Bundling (2-4 Menu)
+ */
+function renderBundlingSubTab(container, { menus, settings }) {
+  if (menus.length < 2) {
+    container.innerHTML = `
+      <div class="ls-card p-8 text-center">
+        <p class="text-[15px] font-semibold text-ink">Butuh minimal 2 menu untuk paket bundling</p>
+        <p class="text-[13px] text-inkSecondary mt-1">Tambahkan minimal 2 resep menu di tab Dapur &amp; HPP terlebih dahulu.</p>
+      </div>
+    `;
+    return;
+  }
+
+  const sortedMenus = [...menus].sort((a, b) => a.name.localeCompare(b.name, 'id'));
+  bundlingState.selectedIds = bundlingState.selectedIds.filter((id) => sortedMenus.some((m) => m.id === id));
+  if (bundlingState.selectedIds.length < 2) {
+    bundlingState.selectedIds = sortedMenus.slice(0, 2).map((m) => m.id);
+    bundlingState.manualPrice = false;
+  }
+
+  const selectedMenus = bundlingState.selectedIds
+    .map((id) => sortedMenus.find((m) => m.id === id))
+    .filter(Boolean);
+
+  const normalSum = selectedMenus.reduce(
+    (s, m) => s + safeNum(m.prices?.[bundlingState.channelKey], safeNum(m.prices?.offline, 0)),
+    0
+  );
+  if (!bundlingState.manualPrice || bundlingState.bundlePrice <= 0) {
+    bundlingState.bundlePrice = Math.max(0, Math.round((normalSum * 0.9) / 500) * 500);
+  }
+
+  const sim = simulateBundling({
+    selectedMenus,
+    channelKey: bundlingState.channelKey,
+    bundlePrice: bundlingState.bundlePrice,
+    settings,
+  });
+  const badge = getMarginBadgeMeta(sim.status);
+
+  container.innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Left: Menu Selection (2-4 menus) -->
+      <section class="ls-card p-5 lg:col-span-6 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-[15px] font-semibold text-ink">Pilih 2–4 Menu Paket Bundling</h2>
+            <p class="text-[12px] text-inkMuted mt-0.5">Gabungkan menu laris + menu margin tinggi agar nilai transaksi naik.</p>
+          </div>
+          <span class="ls-pill ls-pill-neutral tabular-nums">${selectedMenus.length}/4 dipilih</span>
+        </div>
+
+        <div class="divide-y divide-borderDefault border border-borderDefault rounded-[12px] overflow-hidden">
+          ${sortedMenus
+            .map((m) => {
+              const checked = bundlingState.selectedIds.includes(m.id);
+              const disabled = !checked && bundlingState.selectedIds.length >= 4;
+              const price = safeNum(m.prices?.[bundlingState.channelKey], safeNum(m.prices?.offline, 0));
+              return `
+                <label class="px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer ${checked ? 'bg-brandSoft/40' : 'bg-surface hover:bg-subtle/40'} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <input type="checkbox" data-bundle-chk="${escapeHtml(m.id)}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} class="w-4 h-4 accent-brand shrink-0" />
+                    <div class="min-w-0">
+                      <p class="text-[13px] font-semibold text-ink truncate">${escapeHtml(m.name)}</p>
+                      <p class="text-[11px] text-inkMuted tabular-nums">HPP ${formatRupiah(m.hpp)}</p>
+                    </div>
+                  </div>
+                  <span class="text-[13px] font-medium text-ink tabular-nums shrink-0">${formatRupiah(price)}</span>
+                </label>
+              `;
+            })
+            .join('')}
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="bundle-channel" class="block text-[12px] font-medium text-inkSecondary mb-1">Channel Penjualan</label>
+            <select id="bundle-channel" class="ls-input">
+              ${CHANNEL_ORDER.map(
+                (k) => `<option value="${k}" ${bundlingState.channelKey === k ? 'selected' : ''}>${escapeHtml(getChannelLabel(k))}</option>`
+              ).join('')}
+            </select>
+          </div>
+          <div>
+            <label for="bundle-price" class="block text-[12px] font-medium text-inkSecondary mb-1">Harga Paket Diinginkan (Rp)</label>
+            <input id="bundle-price" type="number" min="0" step="500" value="${bundlingState.bundlePrice}" class="ls-input tabular-nums font-semibold" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Bundling Simulation Result -->
+      <section class="ls-card p-5 lg:col-span-6 space-y-4">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-borderDefault">
+          <div>
+            <p class="text-[12px] text-inkMuted">Analisis Profit Paket (${escapeHtml(getChannelLabel(bundlingState.channelKey))})</p>
+            <h3 class="text-[16px] font-semibold text-ink mt-0.5">${selectedMenus.length} Menu Digabung</h3>
+          </div>
+          <span class="${badge.pillClass} !text-[12px] !px-3 !py-1 tabular-nums">${sim.statusLabel} ${formatPercent(sim.marginPercent)}</span>
+        </div>
+
+        <div class="space-y-2.5 text-[13px] tabular-nums">
+          <div class="flex justify-between">
+            <span class="text-inkSecondary">Total HPP Gabungan</span>
+            <strong class="text-ink">${formatRupiah(sim.totalHpp)}</strong>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-inkSecondary">Harga Normal Gabungan</span>
+            <span class="text-inkMuted line-through">${formatRupiah(sim.normalTotalPrice)}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-inkSecondary">Hemat Pembeli</span>
+            <span class="text-info font-medium">${formatRupiah(sim.customerSavingsRp)} (${formatPercent(sim.customerSavingsPct)})</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-inkSecondary">Potongan ${escapeHtml(getChannelLabel(bundlingState.channelKey))}</span>
+            <span class="text-danger">-${formatRupiah(sim.channelFee)}</span>
+          </div>
+          <div class="pt-2.5 border-t border-borderDefault flex justify-between text-[15px]">
+            <span class="font-semibold text-ink">Profit Bersih Paket</span>
+            <strong class="${sim.netProfit < 0 ? 'text-danger' : 'text-brand'}">${formatRupiah(sim.netProfit)}</strong>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-[12px] bg-subtle border border-borderDefault flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="text-[12px] tabular-nums">
+            <span class="text-inkMuted block">Saran Harga Paket Minimum (Margin &ge; 25%)</span>
+            <strong class="text-[16px] text-ink">${formatRupiah(sim.minSafeBundlePrice)}</strong>
+          </div>
+          <button type="button" id="btn-apply-min-bundle" class="ls-btn-secondary !min-h-[36px] text-[12px] px-3 shrink-0">
+            Pakai Harga Minimum
+          </button>
+        </div>
+        <p class="text-[11px] text-inkMuted leading-relaxed">
+          Tarif bawaan adalah estimasi awal dan dapat berbeda sesuai kontrak merchant, PPN, atau program promo masing-masing platform. Sesuaikan di Pengaturan agar hitungan akurat.
+        </p>
+      </section>
+    </div>
+  `;
+
+  const rerender = () => renderBundlingSubTab(container, { menus, settings });
+
+  container.querySelectorAll('[data-bundle-chk]').forEach((chk) => {
+    chk.addEventListener('change', (e) => {
+      const id = chk.dataset.bundleChk;
+      if (e.target.checked) {
+        if (bundlingState.selectedIds.length < 4 && !bundlingState.selectedIds.includes(id)) {
+          bundlingState.selectedIds.push(id);
+        }
+      } else {
+        if (bundlingState.selectedIds.length <= 2) {
+          showToast('Pilih minimal 2 menu untuk paket bundling.', 'warning');
+          e.target.checked = true;
+          return;
+        }
+        bundlingState.selectedIds = bundlingState.selectedIds.filter((x) => x !== id);
+      }
+      bundlingState.manualPrice = false;
+      rerender();
+    });
+  });
+
+  container.querySelector('#bundle-channel')?.addEventListener('change', (e) => {
+    bundlingState.channelKey = e.target.value;
+    bundlingState.manualPrice = false;
+    rerender();
+  });
+
+  container.querySelector('#bundle-price')?.addEventListener('change', (e) => {
+    bundlingState.bundlePrice = Math.max(0, Math.round(safeNum(e.target.value, 0)));
+    bundlingState.manualPrice = true;
+    rerender();
+  });
+
+  container.querySelector('#btn-apply-min-bundle')?.addEventListener('click', () => {
+    bundlingState.bundlePrice = sim.minSafeBundlePrice;
+    bundlingState.manualPrice = true;
+    rerender();
+  });
+}
+
+/**
+ * Sub-Tab 3: Target Cuan & BEP Harian (syncs targetProfitDaily to settings & Dashboard)
+ */
+function renderBepSubTab(container, { menus, transactions, settings, onDataChanged }) {
+  // Estimate average profit & price per portion from transactions or menus
+  let autoAvgProfit = 0;
+  let autoAvgPrice = 0;
+  let sourceNote = 'Estimasi manual';
+
+  let totalSoldQty = 0;
+  let totalSoldProfit = 0;
+  let totalSoldRev = 0;
+  (transactions || []).forEach((tx) => {
+    const qty = (tx.items || []).reduce((s, i) => s + safeNum(i.qty, 0), 0);
+    if (qty > 0) {
+      totalSoldQty += qty;
+      totalSoldProfit += safeNum(tx.netProfit, 0);
+      totalSoldRev += safeNum(tx.totalRevenue, 0);
+    }
+  });
+
+  if (totalSoldQty > 0) {
+    autoAvgProfit = Math.max(1000, Math.round(totalSoldProfit / totalSoldQty));
+    autoAvgPrice = Math.max(1000, Math.round(totalSoldRev / totalSoldQty));
+    sourceNote = `Otomatis dari rata-rata ${totalSoldQty} porsi terjual di Kasir`;
+  } else if (menus.length > 0) {
+    const margins = menus.map((m) => calculateMenuMargin(m, 'offline', settings));
+    autoAvgProfit = Math.max(1000, Math.round(margins.reduce((s, x) => s + x.netProfit, 0) / margins.length));
+    autoAvgPrice = Math.max(1000, Math.round(margins.reduce((s, x) => s + x.price, 0) / margins.length));
+    sourceNote = `Otomatis dari rata-rata ${menus.length} menu aktif (Offline)`;
+  } else {
+    autoAvgProfit = 10000;
+    autoAvgPrice = 22000;
+  }
+
+  const avgProfitVal = bepState.customAvgProfit !== '' ? Math.max(0, safeNum(bepState.customAvgProfit, 0)) : autoAvgProfit;
+  const avgPriceVal = bepState.customAvgPrice !== '' ? Math.max(0, safeNum(bepState.customAvgPrice, 0)) : autoAvgPrice;
+
+  const bep = calculateBepAndTarget({
+    fixedCostsMonthly: settings.fixedCostsMonthly,
+    targetProfitMonthly: settings.targetProfitMonthly,
+    openDaysMonthly: settings.openDaysMonthly,
+    avgProfitPerPortion: avgProfitVal,
+    avgPricePerPortion: avgPriceVal,
+  });
+
+  container.innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Left: Form Target & Biaya Tetap -->
+      <form id="bep-settings-form" class="ls-card p-5 lg:col-span-5 space-y-4">
+        <div>
+          <h2 class="text-[15px] font-semibold text-ink">Target Cuan &amp; Biaya Tetap Bulanan</h2>
+          <p class="text-[12px] text-inkMuted mt-0.5">Hasil target harian otomatis disinkronkan ke progress bar Dashboard.</p>
+        </div>
+
+        <div>
+          <label for="bep-fixed" class="block text-[12px] font-medium text-inkSecondary mb-1">Biaya Tetap Bulanan (Sewa, Gaji, Listrik/WiFi)</label>
+          <input id="bep-fixed" name="fixedCostsMonthly" type="number" required min="0" step="any" value="${Number(settings.fixedCostsMonthly) || 0}" class="ls-input tabular-nums" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="bep-target" class="block text-[12px] font-medium text-inkSecondary mb-1">Target Profit Owner / Bulan (Rp)</label>
+            <input id="bep-target" name="targetProfitMonthly" type="number" required min="0" step="any" value="${Number(settings.targetProfitMonthly) || 0}" class="ls-input tabular-nums" />
+          </div>
+          <div>
+            <label for="bep-days" class="block text-[12px] font-medium text-inkSecondary mb-1">Hari Buka / Bulan</label>
+            <input id="bep-days" name="openDaysMonthly" type="number" required min="1" max="31" step="1" value="${Number(settings.openDaysMonthly) || 25}" class="ls-input tabular-nums" />
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-borderDefault space-y-2.5">
+          <p class="text-[11px] font-medium text-inkMuted">${escapeHtml(sourceNote)}:</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="bep-avg-profit" class="block text-[12px] font-medium text-inkSecondary mb-1">Rata-rata Profit / Porsi (Rp)</label>
+              <input id="bep-avg-profit" type="number" min="0" step="any" value="${avgProfitVal}" class="ls-input tabular-nums" />
+            </div>
+            <div>
+              <label for="bep-avg-price" class="block text-[12px] font-medium text-inkSecondary mb-1">Rata-rata Harga Jual / Porsi (Rp)</label>
+              <input id="bep-avg-price" type="number" min="0" step="any" value="${avgPriceVal}" class="ls-input tabular-nums" />
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="ls-btn-primary w-full">Simpan &amp; Sinkronkan ke Dashboard</button>
+      </form>
+
+      <!-- Right: Concrete Daily Targets -->
+      <section class="lg:col-span-7 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <article class="ls-card p-5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[12px] font-medium text-inkMuted">Titik Impas (BEP Harian)</span>
+              <span class="ls-pill ls-pill-waspada">Balik Modal</span>
+            </div>
+            <p class="text-[28px] font-semibold text-ink tabular-nums leading-tight">
+              <span id="bep-res-portions">${formatNumber(bep.bepPortionsDaily)}</span> <span class="text-[14px] font-medium text-inkMuted">porsi / hari</span>
+            </p>
+            <p class="text-[12px] text-inkSecondary tabular-nums">
+              Tutup biaya tetap <strong id="bep-res-fixed-daily">${formatRupiah(bep.dailyFixedCost)}</strong>/hari (Omzet min. <strong id="bep-res-bep-rev">${formatRupiah(bep.bepRevenueDaily)}</strong>).
+            </p>
+          </article>
+
+          <article class="ls-card p-5 space-y-2 border-brand/40 bg-brandSoft/25">
+            <div class="flex items-center justify-between">
+              <span class="text-[12px] font-medium text-brand">Target Cuan Harian</span>
+              <span class="ls-pill ls-pill-sehat">Target Owner</span>
+            </div>
+            <p class="text-[28px] font-semibold text-ink tabular-nums leading-tight">
+              <span id="bep-res-target-portions">${formatNumber(bep.targetPortionsDaily)}</span> <span class="text-[14px] font-medium text-inkMuted">porsi / hari</span>
+            </p>
+            <p class="text-[12px] text-inkSecondary tabular-nums">
+              Target Profit <strong id="bep-res-target-daily" class="text-brand">${formatRupiah(bep.dailyTargetProfit)}</strong>/hari &bull; Target Omzet <strong id="bep-res-target-rev">${formatRupiah(bep.targetRevenueDaily)}</strong>/hari.
+            </p>
+          </article>
+        </div>
+
+        <div class="ls-card p-5 space-y-2 text-[13px] text-inkSecondary leading-relaxed tabular-nums">
+          <h3 class="text-[14px] font-semibold text-ink">Ringkasan Strategi Harian</h3>
+          <p>
+            Dengan <strong id="bep-sum-days">${bep.openDaysMonthly}</strong> hari operasional per bulan, Anda perlu menjual minimal
+            <strong id="bep-sum-bep">${formatNumber(bep.bepPortionsDaily)} porsi/hari</strong> agar tidak nombok biaya tetap, dan
+            <strong id="bep-sum-target" class="text-brand">${formatNumber(bep.targetPortionsDaily)} porsi/hari</strong> untuk mengantongi profit bersih
+            <strong id="bep-sum-monthly">${formatRupiah(settings.targetProfitMonthly)}</strong> per bulan.
+          </p>
+        </div>
+      </section>
+    </div>
+  `;
+
+  const form = container.querySelector('#bep-settings-form');
+  const fixedInp = form.querySelector('#bep-fixed');
+  const targetInp = form.querySelector('#bep-target');
+  const daysInp = form.querySelector('#bep-days');
+  const profInp = form.querySelector('#bep-avg-profit');
+  const priceInp = form.querySelector('#bep-avg-price');
+
+  const updateLive = () => {
+    const res = calculateBepAndTarget({
+      fixedCostsMonthly: safeNum(fixedInp.value, 0),
+      targetProfitMonthly: safeNum(targetInp.value, 0),
+      openDaysMonthly: safeNum(daysInp.value, 25),
+      avgProfitPerPortion: safeNum(profInp.value, 0),
+      avgPricePerPortion: safeNum(priceInp.value, 0),
+    });
+    container.querySelector('#bep-res-portions').textContent = formatNumber(res.bepPortionsDaily);
+    container.querySelector('#bep-res-fixed-daily').textContent = formatRupiah(res.dailyFixedCost);
+    container.querySelector('#bep-res-bep-rev').textContent = formatRupiah(res.bepRevenueDaily);
+    container.querySelector('#bep-res-target-portions').textContent = formatNumber(res.targetPortionsDaily);
+    container.querySelector('#bep-res-target-daily').textContent = formatRupiah(res.dailyTargetProfit);
+    container.querySelector('#bep-res-target-rev').textContent = formatRupiah(res.targetRevenueDaily);
+    container.querySelector('#bep-sum-days').textContent = res.openDaysMonthly;
+    container.querySelector('#bep-sum-bep').textContent = `${formatNumber(res.bepPortionsDaily)} porsi/hari`;
+    container.querySelector('#bep-sum-target').textContent = `${formatNumber(res.targetPortionsDaily)} porsi/hari`;
+    container.querySelector('#bep-sum-monthly').textContent = formatRupiah(safeNum(targetInp.value, 0));
+  };
+
+  [fixedInp, targetInp, daysInp, profInp, priceInp].forEach((inp) => {
+    inp?.addEventListener('input', () => {
+      if (inp === profInp) bepState.customAvgProfit = inp.value;
+      if (inp === priceInp) bepState.customAvgPrice = inp.value;
+      updateLive();
+    });
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fixedCostsMonthly = Math.max(0, Math.round(safeNum(fixedInp.value, 0)));
+    const targetProfitMonthly = Math.max(0, Math.round(safeNum(targetInp.value, 0)));
+    const openDaysMonthly = Math.min(31, Math.max(1, Math.round(safeNum(daysInp.value, 25))));
+    const targetProfitDaily = Math.round(targetProfitMonthly / openDaysMonthly);
+
+    await put('settings', {
+      ...settings,
+      fixedCostsMonthly,
+      targetProfitMonthly,
+      openDaysMonthly,
+      targetProfitDaily,
+      updatedAt: new Date().toISOString(),
+    });
+    showToast(`Target Cuan Harian (${formatRupiah(targetProfitDaily)}) disinkronkan ke Dashboard.`);
+    if (onDataChanged) await onDataChanged();
+  });
+}
+
+/**
+ * Main Simulasi View Controller
+ */
+export async function renderSimulasiView(container, { onDataChanged, onOpenUpgrade }) {
+  const [settings, ingredients, subRecipes, menus, transactions] = await Promise.all([
+    getSettings(),
+    getAll('ingredients'),
+    getAll('subRecipes'),
+    getAll('menus'),
+    getAll('transactions'),
+  ]);
+
+  const proActive = isPro();
+  const tabs = [
+    { id: 'promo', label: 'Promo & Diskon', proOnly: false },
+    { id: 'bundling', label: 'Bundling', proOnly: true },
+    { id: 'bep', label: 'Target & BEP', proOnly: false },
+    { id: 'borongan', label: 'Borongan / Katering', proOnly: true },
+  ];
+
+  container.innerHTML = `
+    <div class="space-y-4">
+      <!-- Header + Sub-Nav + Quick Matrix Button -->
+      <div class="flex flex-col xl:flex-row xl:items-end justify-between gap-3">
+        <div>
+          <h1 class="text-[20px] lg:text-[22px] font-semibold text-ink tracking-tight leading-tight">
+            Simulasi Bisnis &amp; Keputusan Harga
+          </h1>
+          <p class="text-[13px] text-inkMuted mt-0.5">
+            Uji promo, paket bundling, target BEP harian, hingga kebutuhan belanja katering sebelum jalan.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="ls-segmented overflow-x-auto max-w-full" role="tablist" aria-label="Sub-menu Simulasi">
+            ${tabs
+              .map(
+                (t) => `
+                  <button
+                    type="button"
+                    role="tab"
+                    data-sim-tab="${t.id}"
+                    aria-selected="${activeSimTab === t.id ? 'true' : 'false'}"
+                    class="ls-segmented-btn ${activeSimTab === t.id ? 'is-active' : ''}"
+                  >
+                    <span>${t.label}</span>
+                    ${t.proOnly && !proActive ? '<span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-brandSoft text-brand">Pro</span>' : ''}
+                  </button>
+                `
+              )
+              .join('')}
+          </div>
+
+          <button type="button" id="btn-open-matrix-from-sim" class="ls-btn-secondary !min-h-[38px] text-[12px] px-3 shrink-0">
+            <i data-lucide="layout-grid" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+            <span>Matriks 2x2${!proActive ? ' (Pro)' : ''}</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="sim-subtab-content"></div>
+    </div>
+  `;
+
+  refreshIcons();
+
+  container.querySelectorAll('[data-sim-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.simTab;
+      if (next && next !== activeSimTab) {
+        activeSimTab = next;
+        renderSimulasiView(container, { onDataChanged, onOpenUpgrade });
+      }
+    });
+  });
+
+  container.querySelector('#btn-open-matrix-from-sim')?.addEventListener('click', () => {
+    if (!proActive) {
+      if (onOpenUpgrade) {
+        onOpenUpgrade('Matriks Menu 2x2 (Andalan vs Beban) tersedia di LabaSaji Pro.');
+      }
+      return;
+    }
+    openMenuMatrixModal({ menus, transactions, settings });
+  });
+
+  const subEl = container.querySelector('#sim-subtab-content');
+  if (activeSimTab === 'promo') {
+    renderPromoSubTab(subEl, { menus, settings });
+  } else if (activeSimTab === 'bundling') {
+    if (!proActive) {
+      renderProFeatureLockCard(subEl, {
+        title: 'Kalkulator Paket Bundling Anti-Boncos',
+        badge: 'LabaSaji Pro',
+        icon: 'package',
+        description:
+          'Gabungkan 2–4 menu jadi paket hemat untuk Offline maupun Ojol, hitung hemat pembeli otomatis, dan dapatkan saran harga paket minimum agar margin tetap aman.',
+        highlights: [
+          'Hitung total HPP gabungan dan potongan komisi Ojol secara instan',
+          'Lihat besaran hemat pembeli (Rp & %) sambil menjaga margin tetap sehat',
+          'Saran harga paket minimum otomatis (margin bersih ≥ 25%)',
+        ],
+        onOpenUpgrade: () =>
+          onOpenUpgrade && onOpenUpgrade('Aktifkan LabaSaji Pro untuk membuka Kalkulator Paket Bundling.'),
+      });
+    } else {
+      renderBundlingSubTab(subEl, { menus, settings });
+    }
+  } else if (activeSimTab === 'bep') {
+    renderBepSubTab(subEl, { menus, transactions, settings, onDataChanged });
+  } else {
+    if (!proActive) {
+      renderProFeatureLockCard(subEl, {
+        title: 'Kalkulator Borongan & Pesanan Katering',
+        badge: 'LabaSaji Pro',
+        icon: 'clipboard-list',
+        description:
+          'Terima pesanan besar (50–500 porsi) dengan percaya diri. LabaSaji Pro otomatis memecah seluruh resep & sub-resep, memperhitungkan faktor susut bahan, dan menyusun daftar belanja grosir siap kirim ke WA.',
+        highlights: [
+          'Auto-agregasi total kebutuhan bahan baku dalam satuan pakai & paket beli grosir',
+          'Otomatis memecah sub-resep dan faktor susut (yield %)',
+          'Hitung diskon borongan, estimasi profit bersih, dan salin daftar belanja ke WhatsApp',
+        ],
+        onOpenUpgrade: () =>
+          onOpenUpgrade && onOpenUpgrade('Aktifkan LabaSaji Pro untuk membuka Kalkulator Borongan / Katering.'),
+      });
+    } else {
+      renderSimBoronganTab(subEl, { menus, ingredients, subRecipes, settings });
+    }
+  }
+}

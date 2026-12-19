@@ -3,8 +3,20 @@
  * Onboarding Empty State + 12-Column Crisp Culinary Bento Grid.
  */
 
-import { getAll, getSettings, put } from '../db.js';
+import { getAll, getSettings, put, shareOrDownloadBackupJSON } from '../db.js';
 import { PRESET_META, loadPresetIntoDB } from '../presets.js';
+import { showNotaModal } from './kasirPos.js';
+import { computeMenuEngineeringMatrix } from '../simEngine.js';
+import { openMenuMatrixModal } from './menuMatrix.js';
+import { openMonthlyReportModal } from '../reports.js';
+import { isPro } from '../license.js';
+import {
+  isStandaloneMode,
+  isDashboardInstallBannerDismissed,
+  dismissDashboardInstallBanner,
+  triggerInstallApp,
+} from '../pwaInstall.js';
+import { isCashierModeActive } from '../pinAuth.js';
 import {
   formatRupiah,
   formatPercent,
@@ -98,13 +110,18 @@ function renderEmptyDashboardBanner() {
   `;
 }
 
-function computeDashboardData({ settings, ingredients, menus, transactions, period }) {
+function computeDashboardData({ settings, ingredients, menus, transactions, expenses = [], period }) {
   const periodTx = transactions
     .filter((tx) => isWithinPeriod(tx.date, period))
     .sort((a, b) => new Date(b.date) - new Date(a.date));
 
+  const periodExpenses = expenses
+    .filter((exp) => isWithinPeriod(exp.date, period))
+    .reduce((sum, exp) => sum + (Number(exp.amount) || 0), 0);
+
   const totalRevenue = periodTx.reduce((sum, tx) => sum + (Number(tx.totalRevenue) || 0), 0);
   const totalNetProfit = periodTx.reduce((sum, tx) => sum + (Number(tx.netProfit) || 0), 0);
+  const realNetProfit = totalNetProfit - periodExpenses;
   const avgMargin = totalRevenue > 0 ? (totalNetProfit / totalRevenue) * 100 : 0;
 
   const offlineRevenue = periodTx
@@ -114,12 +131,15 @@ function computeDashboardData({ settings, ingredients, menus, transactions, peri
   const offlineShare = totalRevenue > 0 ? Math.round((offlineRevenue / totalRevenue) * 100) : 0;
   const ojolShare = totalRevenue > 0 ? 100 - offlineShare : 0;
 
-  // Target Cuan
+  // Target Cuan (syncs with targetProfitDaily set from Simulasi -> Target & BEP)
   const openDays = Math.max(1, Number(settings.openDaysMonthly) || 25);
-  const dailyTarget = Math.round((Number(settings.targetProfitMonthly) || 7500000) / openDays);
+  const dailyTarget =
+    Number(settings.targetProfitDaily) > 0
+      ? Math.round(Number(settings.targetProfitDaily))
+      : Math.round((Number(settings.targetProfitMonthly) || 7500000) / openDays);
   let periodTarget = dailyTarget;
   if (period === 'week') periodTarget = dailyTarget * 7;
-  if (period === 'month') periodTarget = Number(settings.targetProfitMonthly) || 7500000;
+  if (period === 'month') periodTarget = Number(settings.targetProfitMonthly) || dailyTarget * openDays;
 
   const targetProgress = periodTarget > 0 ? Math.min(100, Math.max(0, Math.round((totalNetProfit / periodTarget) * 100))) : 0;
 
@@ -168,12 +188,16 @@ function computeDashboardData({ settings, ingredients, menus, transactions, peri
 
   // Recent transactions (up to 5)
   const recentTx = periodTx.slice(0, 5);
-  const unpaidKasbonCount = transactions.filter((tx) => !tx.isPaid).length;
+  const unpaidKasbonList = transactions.filter((tx) => !tx.isPaid);
+  const unpaidKasbonCount = unpaidKasbonList.length;
+  const unpaidKasbonTotal = unpaidKasbonList.reduce((sum, tx) => sum + (Number(tx.totalRevenue) || 0), 0);
 
   return {
     periodTx,
+    periodExpenses,
     totalRevenue,
     totalNetProfit,
+    realNetProfit,
     avgMargin,
     offlineRevenue,
     ojolRevenue,
@@ -190,6 +214,7 @@ function computeDashboardData({ settings, ingredients, menus, transactions, peri
     lowStockTop,
     recentTx,
     unpaidKasbonCount,
+    unpaidKasbonTotal,
   };
 }
 
@@ -230,12 +255,13 @@ function renderMenuPerformanceRows(menuPerformance) {
   `;
 }
 
-export async function renderDashboardView(container, { period, navigate, onDataChanged }) {
-  const [settings, ingredients, menus, transactions] = await Promise.all([
+export async function renderDashboardView(container, { period, navigate, onDataChanged, onOpenUpgrade }) {
+  const [settings, ingredients, menus, transactions, expenses] = await Promise.all([
     getSettings(),
     getAll('ingredients'),
     getAll('menus'),
     getAll('transactions'),
+    getAll('expenses'),
   ]);
 
   const isBrandNewEmpty = menus.length === 0 && ingredients.length === 0 && !settings.startedEmpty;
@@ -271,8 +297,17 @@ export async function renderDashboardView(container, { period, navigate, onDataC
   }
 
   const periodLabel = getPeriodLabel(period);
-  const d = computeDashboardData({ settings, ingredients, menus, transactions, period });
+  const d = computeDashboardData({ settings, ingredients, menus, transactions, expenses, period });
+  const matrix = computeMenuEngineeringMatrix({ menus, transactions, settings, channelKey: selectedMenuChannel });
   const isEmptyWorkspace = menus.length === 0 && ingredients.length === 0;
+
+  // Backup reminder: show subtly if user has data and hasn't backed up in > 7 days
+  const hasUserData = menus.length > 0 || transactions.length > 0 || ingredients.length > 0;
+  const lastBackupMs = settings.lastBackupAt ? new Date(settings.lastBackupAt).getTime() : 0;
+  const needsBackupReminder = hasUserData && (!lastBackupMs || Date.now() - lastBackupMs > 7 * 24 * 60 * 60 * 1000);
+
+  // Smart Install Banner: show thin dismissible strip only when NOT standalone, NOT dismissed, NOT locked
+  const showInstallBanner = !isStandaloneMode() && !isDashboardInstallBannerDismissed() && !isCashierModeActive();
 
   const channelTabs = [
     { key: 'offline', label: 'Offline' },
@@ -283,8 +318,33 @@ export async function renderDashboardView(container, { period, navigate, onDataC
 
   container.innerHTML = `
     <div class="space-y-4">
+      ${
+        showInstallBanner
+          ? `
+            <div id="dash-install-banner" class="ls-card px-4 py-2.5 flex items-center justify-between gap-2.5 bg-brandSoft/50 border-[#A7F3D0]">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-7 h-7 rounded-[8px] bg-brand text-white flex items-center justify-center shrink-0">
+                  <i data-lucide="smartphone" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                </span>
+                <p class="text-[12px] text-ink truncate sm:whitespace-normal">
+                  <strong>Pasang LabaSaji ke Layar Utama HP</strong> &mdash; akses 1 ketukan &amp; tetap jalan offline.
+                </p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="btn-dash-install-app" class="ls-btn-primary !min-h-[32px] text-[12px] px-3">
+                  Pasang
+                </button>
+                <button type="button" id="btn-dash-dismiss-install" class="w-8 h-8 rounded-[8px] text-inkMuted hover:bg-surface hover:text-ink flex items-center justify-center" aria-label="Tutup banner pasang aplikasi" title="Tutup">
+                  <i data-lucide="x" class="w-4 h-4" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+          `
+          : ''
+      }
+
       <!-- Page Header (Desktop concise context) -->
-      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
         <div>
           <h1 class="text-[20px] lg:text-[22px] font-semibold text-ink tracking-tight leading-tight">
             Radar Anti-Boncos
@@ -293,12 +353,41 @@ export async function renderDashboardView(container, { period, navigate, onDataC
             Ringkasan profit, margin menu, dan stok dapur ${escapeHtml(settings.businessName)} (${escapeHtml(periodLabel)}).
           </p>
         </div>
-        ${
-          d.unpaidKasbonCount > 0
-            ? `<span class="ls-pill ls-pill-waspada self-start sm:self-auto tabular-nums">${d.unpaidKasbonCount} Kasbon Belum Lunas</span>`
-            : ''
-        }
+        <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          ${
+            d.unpaidKasbonCount > 0
+              ? `<button type="button" data-go-route="kasir" class="ls-pill ls-pill-waspada tabular-nums">${d.unpaidKasbonCount} Kasbon Belum Lunas</button>`
+              : ''
+          }
+          <button type="button" id="btn-dash-monthly-report" class="ls-btn-secondary !min-h-[36px] text-[12px] px-3">
+            <i data-lucide="file-text" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+            <span>Rapor Bulanan (PDF)</span>
+          </button>
+        </div>
       </div>
+
+      ${
+        needsBackupReminder
+          ? `
+            <div class="ls-card px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-subtle/60">
+              <div class="flex items-center gap-2.5 text-[12px] text-inkSecondary">
+                <i data-lucide="shield-check" class="w-4 h-4 text-brand shrink-0" aria-hidden="true"></i>
+                <span>
+                  Data tersimpan lokal di browser ini. ${
+                    settings.lastBackupAt
+                      ? `Backup terakhir lebih dari 7 hari lalu.`
+                      : `Anda belum pernah membuat cadangan JSON.`
+                  }
+                </span>
+              </div>
+              <button type="button" id="btn-dash-backup-now" class="ls-btn-secondary !min-h-[34px] text-[12px] px-3 shrink-0 self-start sm:self-auto">
+                <i data-lucide="share-2" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+                <span>Backup Sekarang</span>
+              </button>
+            </div>
+          `
+          : ''
+      }
 
       ${isEmptyWorkspace ? renderEmptyDashboardBanner() : ''}
 
@@ -318,6 +407,14 @@ export async function renderDashboardView(container, { period, navigate, onDataC
             <p class="text-[28px] lg:text-[30px] font-semibold text-ink tracking-tight leading-tight tabular-nums">
               ${formatRupiah(d.totalNetProfit)}
             </p>
+            <p class="text-[11px] text-inkMuted mt-1 leading-snug">
+              Omzet &minus; HPP &minus; Potongan Channel${d.periodExpenses > 0 ? ` &bull; Pengeluaran ${formatRupiah(d.periodExpenses)} (Riil ${formatRupiah(d.realNetProfit)})` : ''}
+            </p>
+            ${
+              d.unpaidKasbonTotal > 0
+                ? `<p class="text-[11px] text-warn mt-1 tabular-nums leading-snug">Termasuk kasbon belum lunas ${formatRupiah(d.unpaidKasbonTotal)} (belum jadi uang tunai di laci).</p>`
+                : ''
+            }
             <div class="mt-3">
               <div class="w-full h-1.5 rounded-full bg-subtle overflow-hidden" role="progressbar" aria-valuenow="${d.targetProgress}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress Target Cuan">
                 <div class="h-full rounded-full bg-brand transition-all duration-300" style="width: ${d.targetProgress}%"></div>
@@ -381,27 +478,29 @@ export async function renderDashboardView(container, { period, navigate, onDataC
         <!-- ROW 2: Split 7 : 5 -->
         <!-- Left (7 col): Performa Menu & Margin -->
         <section class="ls-card p-4 lg:p-5 lg:col-span-7 flex flex-col">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-borderDefault">
-            <div>
-              <h2 class="text-[15px] font-semibold text-ink">Performa Menu &amp; Margin</h2>
-              <p class="text-[12px] text-inkMuted mt-0.5">Diurutkan dari margin paling tipis agar risiko boncos langsung terlihat.</p>
-            </div>
-            <div class="ls-segmented self-start sm:self-auto overflow-x-auto max-w-full" role="tablist" aria-label="Pilih Channel Penjualan">
-              ${channelTabs
-                .map(
-                  (tab) => `
-                    <button
-                      type="button"
-                      role="tab"
-                      data-channel-tab="${tab.key}"
-                      aria-selected="${selectedMenuChannel === tab.key ? 'true' : 'false'}"
-                      class="ls-segmented-btn text-[12px] px-2.5 py-1 ${selectedMenuChannel === tab.key ? 'is-active' : ''}"
-                    >
-                      ${tab.label}
-                    </button>
-                  `
-                )
-                .join('')}
+          <div class="flex flex-col gap-3 pb-3 border-b border-borderDefault">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 class="text-[15px] font-semibold text-ink">Performa Menu &amp; Margin</h2>
+                <p class="text-[12px] text-inkMuted mt-0.5">Diurutkan dari margin paling tipis agar risiko boncos langsung terlihat.</p>
+              </div>
+              <div class="ls-segmented self-start sm:self-auto shrink-0 overflow-x-auto max-w-full" role="tablist" aria-label="Pilih Channel Penjualan">
+                ${channelTabs
+                  .map(
+                    (tab) => `
+                      <button
+                        type="button"
+                        role="tab"
+                        data-channel-tab="${tab.key}"
+                        aria-selected="${selectedMenuChannel === tab.key ? 'true' : 'false'}"
+                        class="ls-segmented-btn !text-[11px] !px-2.5 !py-1 ${selectedMenuChannel === tab.key ? 'is-active' : ''}"
+                      >
+                        ${tab.label}
+                      </button>
+                    `
+                  )
+                  .join('')}
+              </div>
             </div>
           </div>
 
@@ -469,7 +568,7 @@ export async function renderDashboardView(container, { period, navigate, onDataC
                               <div class="min-w-0">
                                 <p class="text-[13px] font-medium text-ink truncate">${escapeHtml(ing.name)}</p>
                                 <p class="text-[12px] text-inkMuted tabular-nums">
-                                  Sisa ${ing.stock} ${escapeHtml(ing.usageUnit)} (min ${ing.minStock})
+                                  Sisa ${Number(ing.stock) || 0} ${escapeHtml(ing.usageUnit)} (min ${Number(ing.minStock) || 0})
                                 </p>
                               </div>
                               <span class="ls-pill ${isOut ? 'ls-pill-boncos' : 'ls-pill-waspada'} shrink-0">
@@ -562,11 +661,101 @@ export async function renderDashboardView(container, { period, navigate, onDataC
           }
         </section>
 
+        <!-- ROW 4: Matriks Menu 2x2 ("Andalan vs Beban") -->
+        <section class="ls-card p-4 lg:p-5 lg:col-span-12">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-borderDefault">
+            <div>
+              <h2 class="text-[15px] font-semibold text-ink">Matriks Menu 2x2: Andalan vs Beban</h2>
+              <p class="text-[12px] text-inkMuted mt-0.5">
+                ${
+                  matrix.hasEnoughTx
+                    ? 'Pengelompokan menu berdasarkan margin profit dan volume penjualan.'
+                    : 'Analisis awal berbasis margin — klasifikasi laris/sepi makin akurat setelah minimal 3 transaksi.'
+                }
+              </p>
+            </div>
+            <button type="button" id="btn-open-menu-matrix" class="ls-btn-ghost self-start sm:self-auto shrink-0">
+              <span>Lihat Detail Matriks</span>
+              <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 lg:gap-3 mt-3">
+            ${['andalan', 'harta', 'kuda', 'beban']
+              .map((key) => {
+                const q = matrix.quadrants[key];
+                return `
+                  <button
+                    type="button"
+                    data-open-matrix-card
+                    class="p-3.5 rounded-[12px] border border-borderDefault bg-surface hover:border-borderStrong text-left transition-colors flex flex-col justify-between gap-2"
+                  >
+                    <div class="flex items-center justify-between gap-1.5 w-full">
+                      <span class="text-[13px] font-semibold text-ink">${escapeHtml(q.title)}</span>
+                      <span class="${q.pillClass} tabular-nums">${q.items.length}</span>
+                    </div>
+                    <p class="text-[11px] text-inkMuted leading-snug">${escapeHtml(q.subtitle)}</p>
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+        </section>
+
       </div>
     </div>
   `;
 
   refreshIcons();
+
+  // Smart Install Banner actions
+  container.querySelector('#btn-dash-install-app')?.addEventListener('click', () => {
+    triggerInstallApp();
+  });
+  container.querySelector('#btn-dash-dismiss-install')?.addEventListener('click', () => {
+    dismissDashboardInstallBanner();
+    container.querySelector('#dash-install-banner')?.remove();
+  });
+
+  // Rapor Bulanan (PDF A4) — Pro Feature
+  container.querySelector('#btn-dash-monthly-report')?.addEventListener('click', () => {
+    if (!isPro()) {
+      if (onOpenUpgrade) {
+        onOpenUpgrade('Rapor Bisnis Bulanan (Cetak PDF 1 Halaman A4) tersedia di LabaSaji Pro.');
+      }
+      return;
+    }
+    openMonthlyReportModal({ settings, transactions, expenses });
+  });
+
+  // 1-Click Backup JSON from Reminder Banner (Web Share -> WA/Drive, fallback download)
+  container.querySelector('#btn-dash-backup-now')?.addEventListener('click', async () => {
+    try {
+      const res = await shareOrDownloadBackupJSON({ preferShare: true });
+      if (res.cancelled) return;
+      if (res.method === 'share') {
+        showToast('File backup siap dikirim ke WA sendiri atau Google Drive.');
+      } else {
+        showToast('File backup tersimpan. Simpan salinannya ke WA sendiri atau Google Drive agar aman.');
+      }
+      await onDataChanged();
+    } catch (err) {
+      showToast(err.message || 'Gagal membuat backup.', 'danger');
+    }
+  });
+
+  // Open Full 2x2 Menu Matrix Modal — Pro Feature
+  const openMatrix = () => {
+    if (!isPro()) {
+      if (onOpenUpgrade) {
+        onOpenUpgrade('Matriks Menu 2x2 (Andalan vs Beban) tersedia di LabaSaji Pro.');
+      }
+      return;
+    }
+    openMenuMatrixModal({ menus, transactions, settings, initialChannel: selectedMenuChannel });
+  };
+  container.querySelector('#btn-open-menu-matrix')?.addEventListener('click', openMatrix);
+  container.querySelectorAll('[data-open-matrix-card]').forEach((btn) => btn.addEventListener('click', openMatrix));
 
   // Channel toggle inside Performa Menu card
   container.querySelectorAll('[data-channel-tab]').forEach((btn) => {
@@ -599,19 +788,15 @@ export async function renderDashboardView(container, { period, navigate, onDataC
     });
   });
 
-  // Quick WA Copy action for Nota / Tagih Kasbon
+  // Quick WA action for Nota / Tagih Kasbon
   container.querySelectorAll('[data-wa-tx]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
+    btn.addEventListener('click', () => {
       const txId = btn.dataset.waTx;
       const tx = d.recentTx.find((t) => t.id === txId);
       if (!tx) return;
-      const text = tx.isPaid ? buildWhatsAppNotaText(tx, settings) : buildWhatsAppTagihText(tx, settings);
-      try {
-        await copyTextToClipboard(text);
-        showToast(tx.isPaid ? 'Nota WhatsApp disalin ke clipboard.' : 'Pesan tagih kasbon WA disalin ke clipboard.');
-      } catch {
-        showToast('Gagal menyalin teks ke clipboard.', 'warning');
-      }
+      showNotaModal(tx, settings, {
+        title: tx.isPaid ? 'Nota WhatsApp' : 'Tagih Kasbon via WhatsApp',
+      });
     });
   });
 }
