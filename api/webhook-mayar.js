@@ -74,6 +74,23 @@ module.exports = async function handler(req, res) {
     body.customerEmail ||
     body.customer?.email ||
     '';
+  const rawBuyerPhone =
+    data.customerMobile ||
+    data.customer_mobile ||
+    data.customerPhone ||
+    data.customer_phone ||
+    data.customer?.mobile ||
+    data.customer?.phone ||
+    data.buyerPhone ||
+    data.mobile ||
+    data.phone ||
+    body.customerMobile ||
+    body.customerPhone ||
+    body.customer?.mobile ||
+    body.customer?.phone ||
+    '';
+  const phoneDigits = String(rawBuyerPhone || '').replace(/\D/g, '');
+  const buyerPhoneLast4 = phoneDigits.length >= 4 ? phoneDigits.slice(-4) : null;
   const buyerName = sanitizeText(rawBuyerName, 100) || null;
   const buyerEmail = sanitizeText(rawBuyerEmail, 120).toLowerCase() || null;
 
@@ -103,6 +120,7 @@ module.exports = async function handler(req, res) {
         status: 'active',
         buyer_name: buyerName,
         buyer_email: buyerEmail,
+        buyer_phone_last4: buyerPhoneLast4,
         mayar_tx_id: mayarTxId,
       },
       prefer: 'return=representation',

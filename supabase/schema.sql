@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS public.licenses (
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'revoked')),
   buyer_name text,
   buyer_email text,
+  buyer_phone_last4 text,
   mayar_tx_id text UNIQUE,
   expires_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
@@ -36,6 +37,7 @@ CREATE TABLE IF NOT EXISTS public.license_devices (
 -- Indeks untuk query cepat di Serverless API
 CREATE INDEX IF NOT EXISTS idx_licenses_code ON public.licenses(code);
 CREATE INDEX IF NOT EXISTS idx_licenses_buyer_email_lower ON public.licenses(lower(buyer_email)) WHERE buyer_email IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_licenses_email_phone4 ON public.licenses(lower(buyer_email), buyer_phone_last4) WHERE buyer_email IS NOT NULL AND buyer_phone_last4 IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_licenses_mayar_tx_id ON public.licenses(mayar_tx_id) WHERE mayar_tx_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_license_devices_license_id ON public.license_devices(license_id);
 

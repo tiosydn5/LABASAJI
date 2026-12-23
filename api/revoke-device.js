@@ -46,6 +46,7 @@ module.exports = async function handler(req, res) {
   const rawCode = normalizeLicenseCode(body.code);
   const email = sanitizeText(body.email, 120).toLowerCase();
   const buyerName = sanitizeText(body.buyerName, 100).toLowerCase();
+  const phoneLast4 = sanitizeText(body.phone_last4 ?? body.phoneLast4, 16).replace(/\s+/g, '');
 
   if (!UUID_REGEX.test(targetDeviceRecordId)) {
     return sendJson(res, 400, { ok: false, error: 'ID perangkat target tidak valid.' });
@@ -62,6 +63,16 @@ module.exports = async function handler(req, res) {
       license = await findLicenseByCode(check.payload.code);
     } else if (isValidLicenseCode(rawCode)) {
       license = await findLicenseByCode(rawCode);
+    } else if (email && /^\d{4}$/.test(phoneLast4)) {
+      const rows = await supabaseRequest('licenses', {
+        method: 'GET',
+        query: `buyer_email=ilike.${encodeURIComponent(email)}&status=eq.active&select=*&order=created_at.desc&limit=10`,
+      });
+      license = (Array.isArray(rows) ? rows : []).find((lic) => {
+        const storedEmail = sanitizeText(lic.buyer_email, 120).toLowerCase();
+        const storedLast4 = sanitizeText(lic.buyer_phone_last4, 16).replace(/\D/g, '').slice(-4);
+        return storedEmail === email && storedLast4 === phoneLast4;
+      }) || null;
     } else if (email && buyerName.length >= 2) {
       const rows = await supabaseRequest('licenses', {
         method: 'GET',

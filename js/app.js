@@ -20,7 +20,7 @@ import {
 } from './pinAuth.js';
 import { isPro, silentVerifyIfNeeded } from './license.js';
 import { initPwaInstall } from './pwaInstall.js';
-import { openUpgradeModal } from './views/upgradeModal.js';
+import { openUpgradeModal, openClaimLicenseModal } from './views/upgradeModal.js';
 import { escapeHtml, refreshIcons, showToast } from './utils.js';
 
 const appState = {
@@ -483,6 +483,28 @@ async function bootstrap() {
     });
     router.init();
     refreshIcons();
+
+    // Auto-open Claim License Modal when redirected from Mayar checkout (?klaim=1)
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('klaim') === '1') {
+        if (!isPro()) {
+          openClaimLicenseModal({
+            onActivated: async () => {
+              syncPlanBadgeUI();
+              await renderCurrentView();
+            },
+          });
+        } else {
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.delete('klaim');
+          window.history.replaceState({}, document.title, `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
+          showToast('LabaSaji Pro sudah aktif di perangkat ini.');
+        }
+      }
+    } catch {
+      // ignore URL parsing issues
+    }
 
     // Silent background license verification if online and > 3 days since last check
     silentVerifyIfNeeded({

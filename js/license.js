@@ -334,12 +334,102 @@ export async function claimLicenseByEmail(rawEmail, rawBuyerName) {
 }
 
 /**
+ * Claim & activate a LabaSaji Pro license via Mayar checkout email & last 4 WA digits (?klaim=1).
+ * Calls POST /api/claim-license with persistent 5-attempt / 30-second client-side brute-force cooldown.
+ */
+export async function claimLicenseByPhoneLast4(rawEmail, rawPhoneLast4) {
+  const remMs = getClaimLockoutRemainingMs();
+  if (remMs > 0) {
+    return {
+      ok: false,
+      locked: true,
+      remainingMs: remMs,
+      error: `Terlalu banyak percobaan gagal. Coba lagi dalam ${Math.ceil(remMs / 1000)} detik.`,
+    };
+  }
+
+  const email = String(rawEmail || '').trim().toLowerCase();
+  const phoneLast4 = String(rawPhoneLast4 || '').replace(/\D/g, '').slice(0, 4);
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    return { ok: false, error: 'Masukkan alamat email pembelian yang valid.' };
+  }
+  if (!/^\d{4}$/.test(phoneLast4)) {
+    return { ok: false, error: 'Masukkan tepat 4 digit angka terakhir nomor WA Anda.' };
+  }
+
+  try {
+    const response = await fetch(`${APP_CONFIG.API_BASE}/claim-license`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email,
+        phone_last4: phoneLast4,
+        device_id: getDeviceId(),
+        device_name: getDeviceName(),
+      }),
+    });
+
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data?.ok) {
+      if (data?.errorCode !== 'MAX_DEVICES_REACHED') {
+        const failInfo = recordClaimFailure();
+        if (failInfo.locked) {
+          return {
+            ok: false,
+            locked: true,
+            remainingMs: failInfo.remainingMs,
+            error: `Terlalu banyak percobaan gagal. Coba lagi dalam ${Math.ceil(failInfo.remainingMs / 1000)} detik.`,
+          };
+        }
+        return {
+          ok: false,
+          attemptsLeft: failInfo.attemptsLeft,
+          error: `${data?.error || 'Pembayaran belum ditemukan.'} (Sisa percobaan: ${failInfo.attemptsLeft}x)`,
+        };
+      }
+
+      return {
+        ok: false,
+        error: data?.error || 'Klaim lisensi gagal.',
+        errorCode: data?.errorCode || null,
+        maxDevices: data?.maxDevices || APP_CONFIG.MAX_DEVICES,
+        devices: Array.isArray(data?.devices) ? data.devices : [],
+      };
+    }
+
+    resetClaimAttempts();
+    writeStoredLicense({
+      token: data.token,
+      license: data.license,
+      devices: Array.isArray(data.devices) ? data.devices : [],
+      lastVerifiedAt: new Date().toISOString(),
+    });
+
+    const licenseKey = data.license_key || data.activationCode || null;
+    return {
+      ok: true,
+      licenseKey,
+      activationCode: licenseKey,
+      license: data.license,
+      devices: data.devices || [],
+    };
+  } catch {
+    return {
+      ok: false,
+      error: 'Tidak dapat terhubung ke server lisensi. Pastikan internet aktif lalu klik Coba Lagi.',
+    };
+  }
+}
+
+/**
  * Revoke a registered device via POST /api/revoke-device.
- * Supports revoking via stored token, `codeOverride`, or `emailOverride` + `buyerNameOverride`.
+ * Supports revoking via stored token, `codeOverride`, `emailOverride` + `phoneLast4Override`,
+ * or `emailOverride` + `buyerNameOverride`.
  */
 export async function revokeDevice(
   targetDeviceRecordId,
-  { codeOverride = '', emailOverride = '', buyerNameOverride = '' } = {}
+  { codeOverride = '', emailOverride = '', buyerNameOverride = '', phoneLast4Override = '' } = {}
 ) {
   const stored = readStoredLicense();
   const payload = {
@@ -349,6 +439,9 @@ export async function revokeDevice(
 
   if (codeOverride) {
     payload.code = String(codeOverride).trim().toUpperCase();
+  } else if (emailOverride && phoneLast4Override) {
+    payload.email = String(emailOverride).trim().toLowerCase();
+    payload.phone_last4 = String(phoneLast4Override).replace(/\D/g, '').slice(0, 4);
   } else if (emailOverride && buyerNameOverride) {
     payload.email = String(emailOverride).trim().toLowerCase();
     payload.buyerName = String(buyerNameOverride).trim();
