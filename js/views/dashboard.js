@@ -85,18 +85,18 @@ function renderOnboardingState() {
               .join('')}
           </ul>
 
-          <!-- Real Preset Summary Chips -->
-          <div class="flex flex-wrap items-center gap-1.5 mb-4 pt-1">
-            <span class="inline-flex items-center gap-1 px-2 py-1 rounded-[7px] bg-subtle border border-borderDefault text-[11px] font-medium text-inkSecondary tabular-nums">
-              <i data-lucide="utensils-crossed" class="w-3 h-3 text-inkMuted" aria-hidden="true"></i>
+          <!-- Real Preset Summary Chips (Single Line) -->
+          <div class="flex items-center flex-nowrap gap-1.5 mb-4 pt-1 overflow-hidden">
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] bg-subtle border border-borderDefault text-[10px] font-medium text-inkSecondary tabular-nums whitespace-nowrap shrink-0">
+              <i data-lucide="utensils-crossed" class="w-2.5 h-2.5 text-inkMuted shrink-0" aria-hidden="true"></i>
               <span>${menuCount} Menu</span>
             </span>
-            <span class="inline-flex items-center gap-1 px-2 py-1 rounded-[7px] bg-subtle border border-borderDefault text-[11px] font-medium text-inkSecondary tabular-nums">
-              <i data-lucide="package" class="w-3 h-3 text-inkMuted" aria-hidden="true"></i>
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] bg-subtle border border-borderDefault text-[10px] font-medium text-inkSecondary tabular-nums whitespace-nowrap shrink-0">
+              <i data-lucide="package" class="w-2.5 h-2.5 text-inkMuted shrink-0" aria-hidden="true"></i>
               <span>${ingCount} Bahan</span>
             </span>
-            <span class="inline-flex items-center gap-1 px-2 py-1 rounded-[7px] bg-brandSoft/70 border border-[#A7F3D0] text-[11px] font-medium text-brand">
-              <i data-lucide="bar-chart-2" class="w-3 h-3 text-brand" aria-hidden="true"></i>
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] bg-brandSoft/70 border border-[#A7F3D0] text-[10px] font-medium text-brand whitespace-nowrap shrink-0">
+              <i data-lucide="bar-chart-2" class="w-2.5 h-2.5 text-brand shrink-0" aria-hidden="true"></i>
               <span>HPP Terhitung</span>
             </span>
           </div>
