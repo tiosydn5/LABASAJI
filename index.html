@@ -50,17 +50,24 @@
       <!-- Left: Brand + Active Business -->
       <div class="flex items-center gap-3 min-w-0">
         <a href="#dashboard" class="flex items-center gap-2.5 shrink-0 group" aria-label="Beranda LabaSaji">
-          <span class="w-8 h-8 rounded-[10px] bg-brand text-white flex items-center justify-center font-semibold text-sm tracking-tight" aria-hidden="true">LS</span>
+          <img
+            src="./assets/favicon.svg"
+            alt=""
+            width="32"
+            height="32"
+            class="w-8 h-8 rounded-[10px] shrink-0 block"
+            aria-hidden="true"
+          />
           <span class="text-[17px] font-semibold tracking-tight text-ink">LabaSaji</span>
         </a>
         <span class="h-5 w-px bg-borderDefault shrink-0" aria-hidden="true"></span>
         <button
           type="button"
           id="desktop-business-trigger"
-          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] text-[13px] font-medium text-inkSecondary hover:bg-subtle hover:text-ink transition-colors truncate max-w-[180px]"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] text-[13px] font-medium text-inkSecondary hover:bg-subtle hover:text-ink transition-colors max-w-[210px] xl:max-w-[280px] min-w-0"
           title="Buka Pengaturan Usaha"
         >
-          <span id="desktop-business-name" class="truncate">Usaha Kuliner</span>
+          <span id="desktop-business-name" class="truncate">Usaha Kuliner Anda</span>
           <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-inkMuted shrink-0" aria-hidden="true"></i>
         </button>
         <button
@@ -75,7 +82,7 @@
       </div>
 
       <!-- Center: Segmented Pill Tabs -->
-      <nav aria-label="Navigasi Utama" class="ls-segmented" role="tablist">
+      <nav aria-label="Navigasi Utama" class="ls-segmented shrink-0" role="tablist">
         <button type="button" role="tab" data-route="dashboard" aria-selected="true" class="ls-segmented-btn is-active">
           <span>Dashboard</span>
         </button>
@@ -125,7 +132,14 @@
     <div class="px-4 h-14 flex items-center justify-between gap-2">
       <div class="min-w-0">
         <div class="flex items-center gap-1.5">
-          <span class="w-6 h-6 rounded-md bg-brand text-white flex items-center justify-center font-semibold text-[11px] shrink-0" aria-hidden="true">LS</span>
+          <img
+            src="./assets/favicon.svg"
+            alt=""
+            width="28"
+            height="28"
+            class="w-7 h-7 rounded-[8px] shrink-0 block"
+            aria-hidden="true"
+          />
           <span id="mobile-page-title" class="text-[15px] font-semibold text-ink truncate">Dashboard</span>
           <button
             type="button"
@@ -136,7 +150,7 @@
             Lite
           </button>
         </div>
-        <p id="mobile-business-name" class="text-[11px] font-medium text-inkMuted truncate pl-7 leading-tight">Usaha Kuliner</p>
+        <p id="mobile-business-name" class="text-[11px] font-medium text-inkMuted truncate pl-[34px] leading-tight">Usaha Kuliner Anda</p>
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">

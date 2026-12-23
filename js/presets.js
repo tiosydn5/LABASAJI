@@ -12,6 +12,14 @@ export const PRESET_META = [
     title: 'Kedai Kopi',
     businessName: 'Kopi Loka Seduh',
     subtitle: 'Kopi Susu Gula Aren, Americano, Matcha Latte, Croissant',
+    bullets: [
+      'Kopi Susu Gula Aren & Oat Latte',
+      'Iced Americano, Matcha Latte',
+      'Butter Croissant',
+    ],
+    accentBarColor: '#F3D19C',
+    iconBoxBg: '#FEF7E8',
+    iconBoxColor: '#B45309',
     icon: 'coffee',
   },
   {
@@ -19,6 +27,14 @@ export const PRESET_META = [
     title: 'Rice Bowl / Ayam Geprek',
     businessName: 'Dapur Geprek & Bowl',
     subtitle: 'Ayam Geprek Sambal Matah, Chicken Teriyaki, Es Teh Manis',
+    bullets: [
+      'Ayam Geprek Sambal Matah',
+      'Rice Bowl Chicken Teriyaki',
+      'Ayam Geprek Keju & Es Teh',
+    ],
+    accentBarColor: '#F5B895',
+    iconBoxBg: '#FFF2EA',
+    iconBoxColor: '#C2410C',
     icon: 'utensils',
   },
   {
@@ -26,6 +42,14 @@ export const PRESET_META = [
     title: 'Bakery & Cemilan',
     businessName: 'Loyang Hangat Kitchen',
     subtitle: 'Brownies Fudge, Dimsum Mentai, Risoles Mayo, Soft Cookie',
+    bullets: [
+      'Brownies Fudge 20x10',
+      'Dimsum Mentai (6 pcs)',
+      'Risoles Mayo & Soft Cookie',
+    ],
+    accentBarColor: '#E3CFAF',
+    iconBoxBg: '#F7F2E8',
+    iconBoxColor: '#92400E',
     icon: 'croissant',
   },
 ];

@@ -76,6 +76,15 @@ body {
   overflow-x: hidden;
 }
 
+/* Subtle architectural grid background for Welcome / Onboarding state */
+body.ls-onboarding-mode {
+  background-color: var(--bg-canvas);
+  background-image:
+    linear-gradient(to right, rgba(24, 24, 27, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(24, 24, 27, 0.035) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
 /* Numeric alignment discipline */
 .tabular-nums {
   font-variant-numeric: tabular-nums;

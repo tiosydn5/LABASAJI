@@ -478,6 +478,9 @@ async function bootstrap() {
           return;
         }
         appState.route = routeId;
+        if (routeId !== 'dashboard') {
+          document.body.classList.remove('ls-onboarding-mode');
+        }
         await renderCurrentView();
       },
     });

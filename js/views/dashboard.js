@@ -4,7 +4,7 @@
  */
 
 import { getAll, getSettings, put, shareOrDownloadBackupJSON } from '../db.js';
-import { PRESET_META, loadPresetIntoDB } from '../presets.js';
+import { PRESET_META, getPresetData, loadPresetIntoDB } from '../presets.js';
 import { showNotaModal } from './kasirPos.js';
 import { computeMenuEngineeringMatrix } from '../simEngine.js';
 import { openMenuMatrixModal } from './menuMatrix.js';
@@ -38,55 +38,127 @@ import {
 let selectedMenuChannel = 'offline';
 
 function renderOnboardingState() {
-  const presetCards = PRESET_META.map(
-    (preset) => `
-      <button
-        type="button"
-        data-load-preset="${escapeHtml(preset.id)}"
-        class="ls-card-interactive p-5 text-left flex flex-col justify-between gap-4 hover:bg-subtle/40"
-      >
-        <div class="flex items-start justify-between gap-3">
-          <span class="w-10 h-10 rounded-[10px] bg-brandSoft text-brand flex items-center justify-center shrink-0">
-            <i data-lucide="${escapeHtml(preset.icon)}" class="w-5 h-5" aria-hidden="true"></i>
-          </span>
-          <span class="ls-pill ls-pill-sehat">1-Klik Demo</span>
+  const presetCards = PRESET_META.map((preset) => {
+    const presetData = getPresetData(preset.id);
+    const menuCount = Array.isArray(presetData?.menus) ? presetData.menus.length : 0;
+    const ingCount = Array.isArray(presetData?.ingredients) ? presetData.ingredients.length : 0;
+    const bullets = Array.isArray(preset.bullets) && preset.bullets.length > 0
+      ? preset.bullets
+      : [preset.subtitle];
+
+    return `
+      <article class="relative overflow-hidden rounded-[16px] border border-borderDefault bg-surface flex flex-col justify-between transition-colors hover:border-borderStrong">
+        <!-- Subtle warm top accent bar -->
+        <div class="h-1 w-full shrink-0" style="background-color: ${escapeHtml(preset.accentBarColor || '#E7E5E0')};" aria-hidden="true"></div>
+
+        <div class="p-5 flex-1 flex flex-col">
+          <!-- Card top row: Category icon + 1-Klik Demo badge -->
+          <div class="flex items-center justify-between gap-2">
+            <span
+              class="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0"
+              style="background-color: ${escapeHtml(preset.iconBoxBg || '#ECFDF5')}; color: ${escapeHtml(preset.iconBoxColor || '#047857')};"
+            >
+              <i data-lucide="${escapeHtml(preset.icon)}" class="w-5 h-5" aria-hidden="true"></i>
+            </span>
+            <span class="px-2.5 py-1 rounded-full border border-borderDefault bg-surface text-[11px] font-medium text-inkSecondary whitespace-nowrap">
+              1-Klik Demo
+            </span>
+          </div>
+
+          <!-- Title & Business Name -->
+          <div class="mt-4 pb-3 border-b border-borderDefault">
+            <h2 class="text-[15.5px] font-semibold text-ink leading-snug">${escapeHtml(preset.title)}</h2>
+            <p class="text-[12.5px] font-medium text-inkMuted mt-0.5">${escapeHtml(preset.businessName)}</p>
+          </div>
+
+          <!-- Sample Menu Bullets -->
+          <ul class="my-3.5 space-y-1.5 text-[12.5px] text-inkSecondary flex-1">
+            ${bullets
+              .map(
+                (item) => `
+                  <li class="flex items-start gap-2 leading-snug">
+                    <span class="w-1.5 h-1.5 rounded-full bg-inkMuted/60 shrink-0 mt-1.5" aria-hidden="true"></span>
+                    <span>${escapeHtml(item)}</span>
+                  </li>
+                `
+              )
+              .join('')}
+          </ul>
+
+          <!-- Real Preset Summary Chips -->
+          <div class="flex flex-wrap items-center gap-1.5 mb-4 pt-1">
+            <span class="inline-flex items-center gap-1 px-2 py-1 rounded-[7px] bg-subtle border border-borderDefault text-[11px] font-medium text-inkSecondary tabular-nums">
+              <i data-lucide="utensils-crossed" class="w-3 h-3 text-inkMuted" aria-hidden="true"></i>
+              <span>${menuCount} Menu</span>
+            </span>
+            <span class="inline-flex items-center gap-1 px-2 py-1 rounded-[7px] bg-subtle border border-borderDefault text-[11px] font-medium text-inkSecondary tabular-nums">
+              <i data-lucide="package" class="w-3 h-3 text-inkMuted" aria-hidden="true"></i>
+              <span>${ingCount} Bahan</span>
+            </span>
+            <span class="inline-flex items-center gap-1 px-2 py-1 rounded-[7px] bg-brandSoft/70 border border-[#A7F3D0] text-[11px] font-medium text-brand">
+              <i data-lucide="bar-chart-2" class="w-3 h-3 text-brand" aria-hidden="true"></i>
+              <span>HPP Terhitung</span>
+            </span>
+          </div>
+
+          <!-- Primary CTA Button -->
+          <button
+            type="button"
+            data-load-preset="${escapeHtml(preset.id)}"
+            class="ls-btn-primary w-full !min-h-[40px] text-[13px] font-semibold"
+          >
+            <span>Muat Data Contoh</span>
+            <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
+          </button>
         </div>
-        <div>
-          <h3 class="text-[15px] font-semibold text-ink">${escapeHtml(preset.title)}</h3>
-          <p class="text-[12px] font-medium text-inkMuted mt-0.5">${escapeHtml(preset.businessName)}</p>
-          <p class="text-[13px] text-inkSecondary mt-2 leading-relaxed">${escapeHtml(preset.subtitle)}</p>
-        </div>
-        <div class="pt-3 border-t border-borderDefault flex items-center justify-between text-[13px] font-medium text-brand">
-          <span>Muat Data Contoh</span>
-          <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
-        </div>
-      </button>
-    `
-  ).join('');
+      </article>
+    `;
+  }).join('');
 
   return `
-    <section class="max-w-4xl mx-auto py-4 lg:py-8">
-      <div class="ls-card p-6 lg:p-8">
-        <div class="max-w-2xl">
-          <span class="ls-pill ls-pill-sehat mb-3">Local-First PWA</span>
-          <h1 class="text-[22px] lg:text-[26px] font-semibold text-ink tracking-tight leading-snug">
-            Selamat datang di LabaSaji
-          </h1>
-          <p class="text-[14px] text-inkSecondary mt-2 leading-relaxed">
-            Pantau HPP resep, cek keamanan margin GoFood/GrabFood/ShopeeFood, dan kontrol kas harian langsung dari perangkat Anda. Pilih contoh usaha kuliner di bawah ini untuk melihat cara kerjanya dalam 1 klik.
-          </p>
+    <section class="max-w-5xl mx-auto py-3 lg:py-8">
+      <div class="ls-card p-5 sm:p-8 lg:p-10">
+        <!-- Welcome Header + Standalone Local/Privacy Card -->
+        <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 lg:gap-6">
+          <div class="min-w-0">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-borderDefault bg-surface text-[12px] font-medium text-inkSecondary">
+              <span class="w-2 h-2 rounded-full bg-brand shrink-0" aria-hidden="true"></span>
+              <span>Offline-First PWA &bull; Data Tersimpan di Perangkat</span>
+            </span>
+            <h1 class="text-[24px] lg:text-[28px] font-semibold text-ink tracking-tight leading-snug mt-3.5">
+              Selamat datang di LabaSaji
+            </h1>
+            <p class="text-[14px] text-inkSecondary mt-2 leading-relaxed max-w-2xl">
+              Pantau HPP resep, cek keamanan margin GoFood/GrabFood/ShopeeFood, dan kontrol kas harian langsung dari perangkat Anda. Pilih contoh usaha kuliner di bawah ini untuk melihat cara kerjanya dalam 1 klik.
+            </p>
+          </div>
+
+          <!-- Standalone Compact Privacy/Offline Info Box -->
+          <div class="inline-flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-borderDefault bg-subtle/40 shrink-0 self-start">
+            <span class="w-8 h-8 rounded-[8px] bg-brandSoft text-brand flex items-center justify-center shrink-0">
+              <i data-lucide="lock" class="w-4 h-4" aria-hidden="true"></i>
+            </span>
+            <div class="leading-tight">
+              <p class="text-[12.5px] font-semibold text-ink">100% Lokal &amp; Privat</p>
+              <p class="text-[11px] text-inkMuted mt-0.5">Tidak Perlu Internet</p>
+            </div>
+          </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+        <!-- 3 Preset Demo Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-7">
           ${presetCards}
         </div>
 
-        <div class="mt-6 pt-5 border-t border-borderDefault flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p class="text-[12px] text-inkMuted">
-            Data preset bisa direset atau diganti kapan saja melalui menu Pengaturan.
-          </p>
-          <button type="button" id="btn-start-empty" class="ls-btn-secondary shrink-0">
-            Mulai dari Kosong
+        <!-- Welcome Card Footer -->
+        <div class="mt-7 pt-5 border-t border-borderDefault flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-start sm:items-center gap-2 text-[12px] text-inkMuted">
+            <i data-lucide="info" class="w-4 h-4 text-inkMuted shrink-0 mt-0.5 sm:mt-0" aria-hidden="true"></i>
+            <span>Data preset bisa direset atau diganti kapan saja melalui menu Pengaturan.</span>
+          </div>
+          <button type="button" id="btn-start-empty" class="ls-btn-secondary !min-h-[38px] text-[13px] px-4 shrink-0 self-start sm:self-auto">
+            <i data-lucide="plus" class="w-4 h-4 text-inkSecondary" aria-hidden="true"></i>
+            <span>Mulai dari Kosong</span>
           </button>
         </div>
       </div>
@@ -265,6 +337,7 @@ export async function renderDashboardView(container, { period, navigate, onDataC
   ]);
 
   const isBrandNewEmpty = menus.length === 0 && ingredients.length === 0 && !settings.startedEmpty;
+  document.body.classList.toggle('ls-onboarding-mode', isBrandNewEmpty);
 
   if (isBrandNewEmpty) {
     container.innerHTML = renderOnboardingState();
