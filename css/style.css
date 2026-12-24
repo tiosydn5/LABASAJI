@@ -407,7 +407,62 @@ input:disabled {
   animation: viewFade 160ms ease-out;
 }
 
+/* Living Kitchen Header — gentle steam rise & interactive SVG hotspots */
+@keyframes lsSteamRise {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  40% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+.ls-kitchen-steam.is-idle path {
+  opacity: 0.25;
+  animation: lsSteamRise 3.8s ease-in-out infinite;
+}
+
+.ls-kitchen-steam.is-active path {
+  opacity: 0.72;
+  animation: lsSteamRise 2.4s ease-in-out infinite;
+}
+
+.ls-kitchen-steam .ls-steam-2 {
+  animation-delay: 0.65s;
+}
+
+.ls-kitchen-steam .ls-steam-3 {
+  animation-delay: 1.3s;
+}
+
+.ls-kitchen-hotspot {
+  cursor: pointer;
+}
+
+.ls-kitchen-hotspot .ls-hotspot-bg {
+  transition: fill 150ms ease;
+}
+
+.ls-kitchen-hotspot:hover .ls-hotspot-bg,
+.ls-kitchen-hotspot:focus-visible .ls-hotspot-bg {
+  fill: rgba(4, 120, 87, 0.08);
+}
+
+.ls-target-liquid {
+  transition: y 450ms ease, height 450ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .ls-kitchen-steam path {
+    animation: none !important;
+    opacity: 0.45 !important;
+    transform: none !important;
+  }
   *,
   *::before,
   *::after {

@@ -10,6 +10,7 @@ import { computeMenuEngineeringMatrix } from '../simEngine.js';
 import { openMenuMatrixModal } from './menuMatrix.js';
 import { openMonthlyReportModal } from '../reports.js';
 import { openDailyClosingModal } from '../storeExtras.js';
+import { mountLivingKitchenHeader } from '../livingHeader.js';
 import { isPro } from '../license.js';
 import {
   isStandaloneMode,
@@ -417,6 +418,9 @@ export async function renderDashboardView(container, { period, navigate, onDataC
           : ''
       }
 
+      <!-- Living Kitchen Header (Strictly Additive Interactive Scene) -->
+      <div id="living-kitchen-header-mount"></div>
+
       <!-- Page Header (Desktop concise context) -->
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
         <div>
@@ -785,6 +789,13 @@ export async function renderDashboardView(container, { period, navigate, onDataC
   `;
 
   refreshIcons();
+
+  // Mount Living Kitchen Header (strictly additive, read-only today metrics)
+  mountLivingKitchenHeader(container.querySelector('#living-kitchen-header-mount'), {
+    settings,
+    transactions,
+    navigate,
+  });
 
   // Smart Install Banner actions
   container.querySelector('#btn-dash-install-app')?.addEventListener('click', () => {
