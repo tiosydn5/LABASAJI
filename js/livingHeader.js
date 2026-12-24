@@ -158,24 +158,24 @@ function computeTodayKitchenMetrics(settings, transactions = []) {
  * - Dynamic hanging order tickets (1..10 slips) + "+N order" badge on upper-right wall
  */
 function buildLiveMotionOverlaySvg({ theme, txCount }) {
-  const visibleTickets = Math.min(10, Math.max(0, txCount));
+  const visibleTickets = Math.min(8, Math.max(0, txCount));
   const steamClass = txCount > 0 ? 'ls-wave-steam is-active' : 'ls-wave-steam';
 
   let ticketsSvg = '';
   if (visibleTickets > 0) {
-    const startX = 835;
-    const step = visibleTickets <= 5 ? 36 : Math.max(20, Math.floor(200 / visibleTickets));
+    const startX = 770;
+    const step = visibleTickets <= 4 ? 38 : Math.max(22, Math.floor(170 / visibleTickets));
     for (let i = 0; i < visibleTickets; i += 1) {
       const txX = startX + i * step;
-      const tilt = i % 2 === 0 ? -2.2 : 2.2;
-      const h = i % 3 === 0 ? 52 : 44;
+      const tilt = i % 2 === 0 ? -2 : 2;
+      const h = i % 3 === 0 ? 48 : 42;
       ticketsSvg += `
-        <g class="ls-ticket-slip" style="animation-delay:${(i * 0.12).toFixed(2)}s" transform="rotate(${tilt} ${txX + 14} 58)">
-          <rect x="${txX}" y="60" width="28" height="${h}" rx="3.5" fill="#FFFFFF" stroke="#B8A99A" stroke-width="1.6" />
-          <rect x="${txX + 9}" y="56" width="10" height="6" rx="1.5" fill="#047857" />
-          <line x1="${txX + 5}" y1="73" x2="${txX + 23}" y2="73" stroke="#334155" stroke-width="2" stroke-linecap="round" opacity="0.72" />
-          <line x1="${txX + 5}" y1="82" x2="${txX + 19}" y2="82" stroke="#94A3B8" stroke-width="1.8" stroke-linecap="round" />
-          <line x1="${txX + 5}" y1="91" x2="${txX + 21}" y2="91" stroke="#047857" stroke-width="2" stroke-linecap="round" opacity="0.88" />
+        <g class="ls-ticket-slip" style="animation-delay:${(i * 0.12).toFixed(2)}s" transform="rotate(${tilt} ${txX + 13} 56)">
+          <rect x="${txX}" y="58" width="26" height="${h}" rx="3.5" fill="#FFFFFF" stroke="#B8A99A" stroke-width="1.5" />
+          <rect x="${txX + 8}" y="54" width="10" height="5.5" rx="1.5" fill="#047857" />
+          <line x1="${txX + 4.5}" y1="70" x2="${txX + 21.5}" y2="70" stroke="#334155" stroke-width="1.9" stroke-linecap="round" opacity="0.72" />
+          <line x1="${txX + 4.5}" y1="78" x2="${txX + 18}" y2="78" stroke="#94A3B8" stroke-width="1.7" stroke-linecap="round" />
+          <line x1="${txX + 4.5}" y1="86" x2="${txX + 20}" y2="86" stroke="#047857" stroke-width="1.9" stroke-linecap="round" opacity="0.88" />
         </g>
       `;
     }
@@ -203,35 +203,29 @@ function buildLiveMotionOverlaySvg({ theme, txCount }) {
           : ''
       }
 
-      <!-- Animated Steam Waves #1: Espresso Machine (x ~ 358..388, y ~ 345) -->
+      <!-- Animated Steam Waves #1: Espresso Machine -->
       <g class="${steamClass}" fill="none" stroke="${theme.steamColor}" stroke-width="3.2" stroke-linecap="round" opacity="0.75">
         <path class="ls-wsteam-1" d="M358 370 C352 350, 366 336, 360 314" />
         <path class="ls-wsteam-2" d="M372 366 C366 344, 380 328, 374 304" />
         <path class="ls-wsteam-3" d="M386 372 C380 352, 394 338, 388 316" />
       </g>
 
-      <!-- Animated Steam Waves #2: Poured Latte Cup on Wooden Bar (x ~ 682..710, y ~ 360) -->
+      <!-- Animated Steam Waves #2: Poured Latte Cup on Wooden Bar -->
       <g class="${steamClass}" fill="none" stroke="${theme.steamColor}" stroke-width="2.8" stroke-linecap="round" opacity="0.72">
         <path class="ls-wsteam-1" d="M684 378 C679 362, 691 348, 686 330" />
         <path class="ls-wsteam-2" d="M697 374 C692 356, 704 342, 699 322" />
         <path class="ls-wsteam-3" d="M710 380 C705 364, 717 350, 712 332" />
       </g>
 
-      <!-- Dynamic Hanging Order Tickets Rail on Upper-Right Wall -->
+      <!-- Dynamic Hanging Order Tickets Rail (safely centered within mobile crop zone) -->
       ${
         visibleTickets > 0
           ? `
             <g class="ls-kitchen-hotspot pointer-events-auto" data-living-go="kasir" role="button" tabindex="0">
               <title>Klik untuk buka Kasir (${txCount} transaksi hari ini)</title>
-              <rect x="822" y="42" width="252" height="96" rx="14" fill="transparent" class="ls-hotspot-bg" />
-              <rect x="828" y="54" width="240" height="7" rx="3.5" fill="#7C5332" stroke="#5A3A20" stroke-width="1" />
+              <rect x="760" y="42" width="218" height="82" rx="14" fill="transparent" class="ls-hotspot-bg" />
+              <rect x="764" y="52" width="210" height="6.5" rx="3.2" fill="#7C5332" stroke="#5A3A20" stroke-width="1" />
               ${ticketsSvg}
-              <g transform="translate(972, 122)">
-                <rect x="0" y="0" width="96" height="28" rx="14" fill="#047857" />
-                <text x="48" y="18.5" text-anchor="middle" font-size="14" font-weight="600" fill="#FFFFFF" font-family="Poppins, sans-serif">
-                  +${txCount} order
-                </text>
-              </g>
             </g>
           `
           : ''
@@ -321,8 +315,8 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
           </button>
         </div>
 
-        <!-- Full-Bleed 2.5D Isometric Illustrated Viewport + Live SVG Motion Layer -->
-        <div class="ls-living-viewport relative rounded-[16px] overflow-hidden border border-borderDefault min-h-[245px] sm:min-h-[275px] flex-1 flex flex-col justify-between">
+        <!-- Full-Bleed 2.5D Isometric Illustrated Viewport (16:10 on mobile so artwork never crops!) -->
+        <div class="ls-living-viewport relative rounded-[16px] overflow-hidden border border-borderDefault aspect-[16/10] sm:aspect-auto sm:min-h-[275px] sm:flex-1 flex flex-col justify-between">
           <!-- Layer 1: Local Crisp 2.5D Isometric Café Illustration -->
           <img
             src="./assets/living-kitchen-scene.jpg"
@@ -345,35 +339,48 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
             ${buildLiveMotionOverlaySvg({ theme, txCount: metrics.txCount })}
           </div>
 
-          <!-- Layer 4: Top-Left Real-Time Today Revenue Overlay (High-Contrast Glass Pill) -->
-          <div class="relative z-10 p-3 sm:p-4 pointer-events-none">
+          <!-- Layer 4: Top Row — Revenue Pill (Left) + Live Order Badge (Right, never clipped) -->
+          <div class="relative z-10 p-2.5 sm:p-4 flex items-start justify-between gap-2 pointer-events-none">
             <div
-              class="inline-flex flex-col items-start px-3 py-2 rounded-[14px] backdrop-blur-md border shadow-sm"
+              class="inline-flex flex-col items-start px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-[12px] sm:rounded-[14px] backdrop-blur-md border shadow-sm"
               style="background:${theme.isDark ? 'rgba(15,23,42,0.74)' : 'rgba(255,255,255,0.86)'}; border-color:${theme.isDark ? 'rgba(148,163,184,0.28)' : 'rgba(255,255,255,0.95)'};"
             >
               <p
                 id="living-today-rev"
-                class="text-[22px] sm:text-[28px] font-bold tracking-tight leading-none tabular-nums"
+                class="text-[18px] sm:text-[26px] font-bold tracking-tight leading-none tabular-nums"
                 style="color: ${theme.overlayText};"
               >
                 ${formatRupiah(metrics.todayRevenue)}
               </p>
-              <div class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold tabular-nums" style="color:${theme.overlayText};">
+              <div class="mt-1 inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold tabular-nums" style="color:${theme.overlayText};">
                 <span>${metrics.txCount} trx</span>
                 <span aria-hidden="true">&bull;</span>
                 <span class="${theme.isDark ? 'text-emerald-300' : metrics.statusClass}">${escapeHtml(metrics.statusLabel)}</span>
-                <i data-lucide="${metrics.statusIcon}" class="w-3.5 h-3.5 ${theme.isDark ? 'text-amber-300' : 'text-warn'} ls-status-pulse" aria-hidden="true"></i>
+                <i data-lucide="${metrics.statusIcon}" class="w-3 h-3 sm:w-3.5 sm:h-3.5 ${theme.isDark ? 'text-amber-300' : 'text-warn'} ls-status-pulse" aria-hidden="true"></i>
               </div>
             </div>
+
+            ${
+              metrics.txCount > 0
+                ? `<button
+                     type="button"
+                     data-living-go="kasir"
+                     class="pointer-events-auto ls-spring-press inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-brand text-white text-[10.5px] font-semibold shadow-sm tabular-nums whitespace-nowrap"
+                     title="Klik untuk buka Kasir"
+                   >
+                     <span>+${metrics.txCount} order</span>
+                   </button>`
+                : ''
+            }
           </div>
 
-          <!-- Layer 5: Bottom Floating Interactive Shortcuts & Mood Selector -->
-          <div class="relative z-10 mt-14 sm:mt-16 px-2.5 sm:px-3.5 pb-2.5 sm:pb-3 flex flex-wrap items-end justify-between gap-2">
-            <!-- Shortcut 1: Gantungan Nota -> Kasir -->
+          <!-- Layer 5: Bottom Edge — Compact Mood Bar (Centered on Mobile; 3-Slot Row on Desktop) -->
+          <div class="relative z-10 px-2.5 sm:px-3.5 pb-2.5 sm:pb-3 flex items-end justify-center sm:justify-between gap-2">
+            <!-- Desktop Shortcut 1: Gantungan Nota -> Kasir -->
             <button
               type="button"
               data-living-go="kasir"
-              class="ls-spring-press relative inline-flex items-center gap-2 px-2.5 py-2 rounded-[12px] backdrop-blur-md border text-left shadow-sm"
+              class="hidden sm:inline-flex ls-spring-press relative items-center gap-2 px-2.5 py-2 rounded-[12px] backdrop-blur-md border text-left shadow-sm shrink-0"
               style="background:rgba(255,255,255,0.92); border-color:rgba(15,23,42,0.1);"
               title="Klik untuk buka Kasir POS"
             >
@@ -391,7 +398,7 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
               }
             </button>
 
-            <!-- Center Mood Pill Selector (Auto / Pagi / Siang / Sore / Malam) -->
+            <!-- Center Mood Pill Selector (Always 1 clean horizontal pill strip!) -->
             <div
               class="inline-flex items-center gap-0.5 p-1 rounded-full border backdrop-blur-md max-w-full shadow-sm"
               style="background:${theme.isDark ? 'rgba(15,23,42,0.84)' : 'rgba(255,255,255,0.92)'}; border-color:${theme.isDark ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.1)'};"
@@ -417,11 +424,11 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
                 .join('')}
             </div>
 
-            <!-- Shortcut 2: Teko Target -> Simulasi -->
+            <!-- Desktop Shortcut 2: Teko Target -> Simulasi -->
             <button
               type="button"
               data-living-go="simulasi"
-              class="ls-spring-press inline-flex items-center gap-2 px-2.5 py-2 rounded-[12px] backdrop-blur-md border text-left shadow-sm"
+              class="hidden sm:inline-flex ls-spring-press items-center gap-2 px-2.5 py-2 rounded-[12px] backdrop-blur-md border text-left shadow-sm shrink-0"
               style="background:rgba(255,255,255,0.92); border-color:rgba(15,23,42,0.1);"
               title="Klik untuk buka Target Cuan & BEP"
             >
@@ -435,6 +442,38 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
               </span>
             </button>
           </div>
+        </div>
+
+        <!-- Mobile-Only Clean 2-Column Shortcut Row Below Illustration (Never blocks artwork!) -->
+        <div class="grid grid-cols-2 gap-2 sm:hidden">
+          <button
+            type="button"
+            data-living-go="kasir"
+            class="ls-spring-press relative flex items-center gap-2 p-2.5 rounded-[12px] bg-subtle/60 border border-borderDefault text-left min-w-0"
+          >
+            <span class="w-8 h-8 rounded-[9px] bg-brandSoft text-brand flex items-center justify-center shrink-0">
+              <i data-lucide="receipt" class="w-4 h-4" aria-hidden="true"></i>
+            </span>
+            <span class="min-w-0 leading-tight">
+              <span class="block text-[11.5px] font-semibold text-ink truncate">Gantungan Nota</span>
+              <span class="block text-[10.5px] text-inkMuted tabular-nums truncate">${metrics.txCount} nota hari ini</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            data-living-go="simulasi"
+            class="ls-spring-press flex items-center gap-2 p-2.5 rounded-[12px] bg-subtle/60 border border-borderDefault text-left min-w-0"
+          >
+            <span class="relative w-8 h-8 rounded-[9px] bg-surface border border-borderDefault overflow-hidden flex items-end justify-center shrink-0">
+              <span class="w-full bg-brand/85 transition-all duration-500" style="height:${Math.max(12, metrics.targetProgress)}%;"></span>
+              <i data-lucide="target" class="w-4 h-4 text-ink absolute inset-0 m-auto" aria-hidden="true"></i>
+            </span>
+            <span class="min-w-0 leading-tight">
+              <span class="block text-[11.5px] font-semibold text-ink truncate">Teko Target</span>
+              <span class="block text-[10.5px] text-brand font-semibold tabular-nums truncate">Tercapai ${metrics.targetProgress}%</span>
+            </span>
+          </button>
         </div>
       </section>
     `;

@@ -738,39 +738,24 @@ export async function renderDashboardView(container, { period, navigate, onDataC
               ? `<button type="button" data-go-route="kasir" class="ls-pill ls-pill-waspada ls-spring-press tabular-nums !min-h-[36px] px-3">${d.unpaidKasbonCount} Kasbon Belum Lunas</button>`
               : ''
           }
-          <button type="button" id="btn-dash-daily-closing" class="ls-btn-secondary ls-spring-press !min-h-[38px] text-[12px] px-3.5" title="Kirim ringkasan tutup toko hari ini ke WhatsApp">
+          <button type="button" id="btn-dash-daily-closing" class="ls-btn-secondary ls-spring-press !min-h-[36px] text-[12px] px-3" title="Kirim ringkasan tutup toko hari ini ke WhatsApp">
             <i data-lucide="message-circle" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
             <span>Tutup Toko (WA)</span>
           </button>
-          <button type="button" id="btn-dash-monthly-report" class="ls-btn-secondary ls-spring-press !min-h-[38px] text-[12px] px-3.5">
+          <button type="button" id="btn-dash-monthly-report" class="ls-btn-secondary ls-spring-press !min-h-[36px] text-[12px] px-3">
             <i data-lucide="file-text" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
             <span>Rapor Bulanan (PDF)</span>
           </button>
+          ${
+            needsBackupReminder
+              ? `<button type="button" id="btn-dash-backup-now" class="ls-btn-secondary ls-spring-press !min-h-[36px] text-[12px] px-3" title="Data lokal — buat cadangan JSON ke WA/Drive">
+                   <i data-lucide="download" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+                   <span>Backup Sekarang</span>
+                 </button>`
+              : ''
+          }
         </div>
       </div>
-
-      ${
-        needsBackupReminder
-          ? `
-            <div class="ls-card px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-subtle/60">
-              <div class="flex items-center gap-2.5 text-[12px] text-inkSecondary">
-                <i data-lucide="shield-check" class="w-4 h-4 text-brand shrink-0" aria-hidden="true"></i>
-                <span>
-                  Data tersimpan lokal di browser ini. ${
-                    settings.lastBackupAt
-                      ? `Backup terakhir lebih dari 7 hari lalu.`
-                      : `Anda belum pernah membuat cadangan JSON.`
-                  }
-                </span>
-              </div>
-              <button type="button" id="btn-dash-backup-now" class="ls-btn-secondary ls-spring-press !min-h-[36px] text-[12px] px-3 shrink-0 self-start sm:self-auto">
-                <i data-lucide="share-2" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
-                <span>Backup Sekarang</span>
-              </button>
-            </div>
-          `
-          : ''
-      }
 
       ${isEmptyWorkspace ? renderEmptyDashboardBanner() : ''}
 
