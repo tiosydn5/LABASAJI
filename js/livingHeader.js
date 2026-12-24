@@ -1,8 +1,8 @@
 /**
- * LabaSaji "Living Kitchen Hero Tile" (2.5D Clean Flat-Vector SVG + Continuous Motion)
- * Reacts live to today's real IndexedDB revenue, transaction count, daily profit target progress,
- * and local time-of-day lighting (Pagi / Siang / Sore / Malam).
- * Zero external CDN dependencies, zero emoji icons, zero hardcoded business metrics.
+ * LabaSaji "Living Kitchen Hero Tile"
+ * Studio 2.5D isometric flat-vector café artwork (local offline-first asset)
+ * layered with live interactive SVG motion (steam waves, dynamic hanging order tickets,
+ * glowing pendant lamp in Malam mode, real-time IndexedDB odometer revenue & target meter).
  */
 
 import { escapeHtml, formatRupiah, isWithinPeriod, refreshIcons } from './utils.js';
@@ -16,93 +16,41 @@ const MOOD_THEMES = {
   pagi: {
     label: 'Pagi',
     greeting: 'Selamat Pagi',
-    wallTop: '#FFF8EB',
-    wallBottom: '#F8E7C9',
-    floorColor: '#EFE4D2',
-    woodTop: '#D9A773',
-    woodSide: '#BA8551',
-    woodDark: '#8D5F33',
-    steelLight: '#E7E5E4',
-    steelMid: '#CBD5E1',
-    steelDark: '#64748B',
-    doorGlow: '#FEF3C7',
-    sunBeamOpacity: 0.36,
-    sunBeamColor: '#FDE68A',
-    lampShade: '#047857',
-    lampBulb: '#FEF08A',
-    lampGlowOpacity: 0.14,
-    steamColor: '#A8A29E',
+    imgFilter: 'brightness(1.03) saturate(1.08) sepia(0.11)',
+    tintOverlay: 'linear-gradient(125deg, rgba(254, 243, 199, 0.28) 0%, rgba(253, 230, 138, 0.08) 55%, rgba(255, 255, 255, 0) 100%)',
+    lampGlowOpacity: 0.12,
+    steamColor: '#78716C',
     overlayText: '#18181B',
-    overlaySub: '#52525B',
     isDark: false,
   },
   siang: {
     label: 'Siang',
     greeting: 'Selamat Siang',
-    wallTop: '#F9F7F2',
-    wallBottom: '#EFECE3',
-    floorColor: '#E8E4DA',
-    woodTop: '#D7A36E',
-    woodSide: '#B8824D',
-    woodDark: '#8C5E31',
-    steelLight: '#EEF2F6',
-    steelMid: '#CBD5E1',
-    steelDark: '#64748B',
-    doorGlow: '#FFFBEB',
-    sunBeamOpacity: 0.24,
-    sunBeamColor: '#FFFFFF',
-    lampShade: '#047857',
-    lampBulb: '#F4F4F5',
+    imgFilter: 'brightness(1.02) saturate(1.02)',
+    tintOverlay: 'linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0) 60%)',
     lampGlowOpacity: 0,
-    steamColor: '#94A3B8',
+    steamColor: '#64748B',
     overlayText: '#18181B',
-    overlaySub: '#52525B',
     isDark: false,
   },
   sore: {
     label: 'Sore',
     greeting: 'Selamat Sore',
-    wallTop: '#FFF0E2',
-    wallBottom: '#F5CCA8',
-    floorColor: '#EBD3BC',
-    woodTop: '#CF935D',
-    woodSide: '#AD723E',
-    woodDark: '#7C4D25',
-    steelLight: '#EDE7E1',
-    steelMid: '#D1C4B8',
-    steelDark: '#78716C',
-    doorGlow: '#FED7AA',
-    sunBeamOpacity: 0.4,
-    sunBeamColor: '#FDBA74',
-    lampShade: '#065F46',
-    lampBulb: '#FDE68A',
-    lampGlowOpacity: 0.2,
-    steamColor: '#B45309',
+    imgFilter: 'brightness(0.96) saturate(1.18) sepia(0.22) hue-rotate(-7deg)',
+    tintOverlay: 'linear-gradient(130deg, rgba(251, 146, 60, 0.22) 0%, rgba(253, 186, 116, 0.14) 55%, rgba(120, 53, 15, 0.08) 100%)',
+    lampGlowOpacity: 0.22,
+    steamColor: '#92400E',
     overlayText: '#18181B',
-    overlaySub: '#57534E',
     isDark: false,
   },
   malam: {
     label: 'Malam',
     greeting: 'Selamat Malam',
-    wallTop: '#1E293B',
-    wallBottom: '#293548',
-    floorColor: '#1E2534',
-    woodTop: '#8C6239',
-    woodSide: '#6B4726',
-    woodDark: '#4A2F18',
-    steelLight: '#475569',
-    steelMid: '#334155',
-    steelDark: '#1E293B',
-    doorGlow: '#334155',
-    sunBeamOpacity: 0,
-    sunBeamColor: '#FDE68A',
-    lampShade: '#059669',
-    lampBulb: '#FCD34D',
-    lampGlowOpacity: 0.42,
-    steamColor: '#CBD5E1',
+    imgFilter: 'brightness(0.46) contrast(1.12) saturate(0.86)',
+    tintOverlay: 'radial-gradient(circle at 60.5% 27%, rgba(253, 224, 71, 0.28) 0%, rgba(15, 23, 42, 0.44) 58%, rgba(15, 23, 42, 0.68) 100%)',
+    lampGlowOpacity: 0.52,
+    steamColor: '#E2E8F0',
     overlayText: '#F8FAFC',
-    overlaySub: '#CBD5E1',
     isDark: true,
   },
 };
@@ -204,252 +152,90 @@ function computeTodayKitchenMetrics(settings, transactions = []) {
 }
 
 /**
- * Build the 2.5D flat-vector café / culinary bar SVG scene with continuous motion.
+ * Live SVG motion overlay aligned with assets/living-kitchen-scene.jpg (1200x675):
+ * - Continuous wavy steam rising from espresso machine & poured latte cup
+ * - Warm pendant lamp glow cone in Sore / Malam modes
+ * - Dynamic hanging order tickets (1..10 slips) + "+N order" badge on upper-right wall
  */
-function buildLivingKitchenSvg({ theme, txCount, targetProgress }) {
+function buildLiveMotionOverlaySvg({ theme, txCount }) {
   const visibleTickets = Math.min(10, Math.max(0, txCount));
   const steamClass = txCount > 0 ? 'ls-wave-steam is-active' : 'ls-wave-steam';
 
-  // Dynamic hanging order tickets along the wooden wall rail (x: 382..498)
   let ticketsSvg = '';
-  if (visibleTickets === 0) {
-    ticketsSvg = `
-      <rect x="424" y="42" width="24" height="32" rx="3" fill="none" stroke="${theme.woodDark}" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.55" />
-    `;
-  } else {
-    const startX = 382;
-    const step = visibleTickets <= 5 ? 23 : Math.max(11, Math.floor(108 / visibleTickets));
+  if (visibleTickets > 0) {
+    const startX = 835;
+    const step = visibleTickets <= 5 ? 36 : Math.max(20, Math.floor(200 / visibleTickets));
     for (let i = 0; i < visibleTickets; i += 1) {
       const txX = startX + i * step;
-      const tilt = i % 2 === 0 ? -2 : 2;
-      const h = i % 3 === 0 ? 34 : 29;
+      const tilt = i % 2 === 0 ? -2.2 : 2.2;
+      const h = i % 3 === 0 ? 52 : 44;
       ticketsSvg += `
-        <g class="ls-ticket-slip" style="animation-delay:${(i * 0.12).toFixed(2)}s" transform="rotate(${tilt} ${txX + 9} 36)">
-          <rect x="${txX}" y="38" width="19" height="${h}" rx="2.5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1" />
-          <rect x="${txX + 6}" y="35.5" width="7" height="4" rx="1" fill="#047857" />
-          <line x1="${txX + 3.5}" y1="46" x2="${txX + 15.5}" y2="46" stroke="#334155" stroke-width="1.4" stroke-linecap="round" opacity="0.7" />
-          <line x1="${txX + 3.5}" y1="51.5" x2="${txX + 13}" y2="51.5" stroke="#94A3B8" stroke-width="1.2" stroke-linecap="round" />
-          <line x1="${txX + 3.5}" y1="57" x2="${txX + 14.5}" y2="57" stroke="#047857" stroke-width="1.4" stroke-linecap="round" opacity="0.85" />
+        <g class="ls-ticket-slip" style="animation-delay:${(i * 0.12).toFixed(2)}s" transform="rotate(${tilt} ${txX + 14} 58)">
+          <rect x="${txX}" y="60" width="28" height="${h}" rx="3.5" fill="#FFFFFF" stroke="#B8A99A" stroke-width="1.6" />
+          <rect x="${txX + 9}" y="56" width="10" height="6" rx="1.5" fill="#047857" />
+          <line x1="${txX + 5}" y1="73" x2="${txX + 23}" y2="73" stroke="#334155" stroke-width="2" stroke-linecap="round" opacity="0.72" />
+          <line x1="${txX + 5}" y1="82" x2="${txX + 19}" y2="82" stroke="#94A3B8" stroke-width="1.8" stroke-linecap="round" />
+          <line x1="${txX + 5}" y1="91" x2="${txX + 21}" y2="91" stroke="#047857" stroke-width="2" stroke-linecap="round" opacity="0.88" />
         </g>
       `;
     }
   }
 
-  // Target Vessel liquid height inside glass (y: 162..196, maxH: 34)
-  const vesselH = 32;
-  const fillH = Math.round((Math.min(100, Math.max(6, targetProgress)) / 100) * vesselH);
-  const fillY = 194 - fillH;
-
   return `
     <svg
-      viewBox="0 0 640 270"
-      class="w-full h-full block select-none"
+      viewBox="0 0 1200 675"
+      class="w-full h-full block select-none pointer-events-none"
       preserveAspectRatio="xMidYMid slice"
-      role="img"
-      aria-label="Ilustrasi suasana dapur interaktif LabaSaji"
+      aria-hidden="true"
     >
       <defs>
-        <linearGradient id="lk-wall-grad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${theme.wallTop}" />
-          <stop offset="100%" stop-color="${theme.wallBottom}" />
-        </linearGradient>
-        <radialGradient id="lk-lamp-glow" cx="50%" cy="0%" r="85%">
-          <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.92" />
-          <stop offset="55%" stop-color="#FCD34D" stop-opacity="0.28" />
+        <radialGradient id="lk-pendant-glow" cx="50%" cy="0%" r="85%">
+          <stop offset="0%" stop-color="#FEF08A" stop-opacity="0.95" />
+          <stop offset="48%" stop-color="#FCD34D" stop-opacity="0.34" />
           <stop offset="100%" stop-color="#FCD34D" stop-opacity="0" />
         </radialGradient>
-        <clipPath id="lk-teko-clip">
-          <rect x="524" y="162" width="24" height="32" rx="4" />
-        </clipPath>
       </defs>
 
-      <!-- Wall & Floor Backdrop -->
-      <rect x="0" y="0" width="640" height="270" fill="url(#lk-wall-grad)" />
-      <polygon points="0,192 640,192 640,270 0,270" fill="${theme.floorColor}" />
-      <line x1="0" y1="192" x2="640" y2="192" stroke="${theme.woodDark}" stroke-opacity="0.14" stroke-width="1.2" />
+      <!-- Warm Pendant Lamp Glow Beam (aligned with green pendant lamp at x=726, y=184) -->
+      ${
+        theme.lampGlowOpacity > 0
+          ? `<polygon class="ls-lamp-glow-beam" points="694,186 758,186 920,540 532,540" fill="url(#lk-pendant-glow)" opacity="${theme.lampGlowOpacity}" />`
+          : ''
+      }
 
-      <!-- Right Patio Glass Door -->
-      <g>
-        <polygon points="528,12 630,36 630,224 528,196" fill="${theme.doorGlow}" stroke="${theme.woodSide}" stroke-width="5" />
-        <line x1="578" y1="24" x2="578" y2="210" stroke="${theme.woodSide}" stroke-width="3.5" />
-        <line x1="528" y1="106" x2="630" y2="128" stroke="${theme.woodSide}" stroke-width="3" />
-        ${
-          theme.sunBeamOpacity > 0
-            ? `<polygon points="528,16 626,40 468,256 354,232" fill="${theme.sunBeamColor}" opacity="${theme.sunBeamOpacity}" />`
-            : ''
-        }
+      <!-- Animated Steam Waves #1: Espresso Machine (x ~ 358..388, y ~ 345) -->
+      <g class="${steamClass}" fill="none" stroke="${theme.steamColor}" stroke-width="3.2" stroke-linecap="round" opacity="0.75">
+        <path class="ls-wsteam-1" d="M358 370 C352 350, 366 336, 360 314" />
+        <path class="ls-wsteam-2" d="M372 366 C366 344, 380 328, 374 304" />
+        <path class="ls-wsteam-3" d="M386 372 C380 352, 394 338, 388 316" />
       </g>
 
-      <!-- Chalkboard Menu & Wooden Shelves (Back Left-Center Wall) -->
-      <g>
-        <rect x="172" y="12" width="110" height="58" rx="5" fill="#27313D" stroke="${theme.woodSide}" stroke-width="4" />
-        <line x1="184" y1="26" x2="226" y2="26" stroke="#E2E8F0" stroke-width="2.2" stroke-linecap="round" opacity="0.65" />
-        <line x1="184" y1="36" x2="254" y2="36" stroke="#94A3B8" stroke-width="1.8" stroke-linecap="round" opacity="0.55" />
-        <line x1="184" y1="45" x2="244" y2="45" stroke="#94A3B8" stroke-width="1.8" stroke-linecap="round" opacity="0.55" />
-        <line x1="184" y1="54" x2="236" y2="54" stroke="#6EE7B7" stroke-width="1.8" stroke-linecap="round" opacity="0.7" />
-
-        <!-- Floating Wooden Shelf with Jars -->
-        <rect x="296" y="48" width="70" height="7" rx="2.5" fill="${theme.woodSide}" />
-        <rect x="303" y="30" width="12" height="18" rx="3" fill="#FDE68A" stroke="${theme.woodDark}" stroke-width="1" />
-        <rect x="319" y="33" width="11" height="15" rx="3" fill="#D1FAE5" stroke="${theme.woodDark}" stroke-width="1" />
-        <rect x="334" y="28" width="13" height="20" rx="3" fill="#FED7AA" stroke="${theme.woodDark}" stroke-width="1" />
-        <rect x="350" y="34" width="11" height="14" rx="2.5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1" />
+      <!-- Animated Steam Waves #2: Poured Latte Cup on Wooden Bar (x ~ 682..710, y ~ 360) -->
+      <g class="${steamClass}" fill="none" stroke="${theme.steamColor}" stroke-width="2.8" stroke-linecap="round" opacity="0.72">
+        <path class="ls-wsteam-1" d="M684 378 C679 362, 691 348, 686 330" />
+        <path class="ls-wsteam-2" d="M697 374 C692 356, 704 342, 699 322" />
+        <path class="ls-wsteam-3" d="M710 380 C705 364, 717 350, 712 332" />
       </g>
 
-      <!-- Hanging Kitchen Pendant Lamp -->
-      <g>
-        <line x1="348" y1="0" x2="348" y2="24" stroke="#475569" stroke-width="2" />
-        ${
-          theme.lampGlowOpacity > 0
-            ? `<polygon class="ls-lamp-glow-beam" points="330,40 366,40 434,196 262,196" fill="url(#lk-lamp-glow)" opacity="${theme.lampGlowOpacity}" />`
-            : ''
-        }
-        <path d="M326 39 C326 24, 370 24, 370 39 Z" fill="${theme.lampShade}" />
-        <ellipse cx="348" cy="40" rx="17" ry="3.6" fill="${theme.lampBulb}" />
-      </g>
-
-      <!-- Back Prep Counter & Commercial Espresso Machine (Left) -->
-      <g>
-        <!-- Back Stainless Counter -->
-        <polygon points="74,148 278,108 326,124 128,176" fill="${theme.steelLight}" stroke="${theme.steelDark}" stroke-opacity="0.3" stroke-width="1.2" />
-        <polygon points="74,148 128,176 128,232 74,200" fill="${theme.steelMid}" />
-        <polygon points="128,176 326,124 326,184 128,232" fill="${theme.steelLight}" />
-
-        <!-- Coffee Grinder -->
-        <rect x="116" y="122" width="22" height="32" rx="4" fill="#334155" />
-        <polygon points="118,122 136,122 132,106 122,106" fill="#64748B" opacity="0.85" />
-        <ellipse cx="127" cy="106" rx="7" ry="2.5" fill="#1E293B" />
-
-        <!-- Commercial Espresso Machine -->
-        <rect x="158" y="90" width="76" height="54" rx="6" fill="#475569" stroke="#334155" stroke-width="1.2" />
-        <rect x="164" y="96" width="64" height="16" rx="3" fill="#CBD5E1" />
-        <rect x="166" y="116" width="60" height="22" rx="3" fill="#1E293B" />
-        <!-- Cups stacked on top of espresso machine -->
-        <rect x="170" y="81" width="12" height="9" rx="2" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9" />
-        <rect x="185" y="81" width="12" height="9" rx="2" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9" />
-        <rect x="200" y="81" width="12" height="9" rx="2" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.9" />
-        <!-- Espresso group head & cup -->
-        <rect x="188" y="116" width="16" height="6" rx="1.5" fill="#94A3B8" />
-        <rect x="190" y="126" width="12" height="10" rx="2" fill="#FFFFFF" />
-
-        <!-- Continuous Animated Steam Waves from Espresso Machine -->
-        <g class="${steamClass}" fill="none" stroke="${theme.steamColor}" stroke-width="2" stroke-linecap="round">
-          <path class="ls-wsteam-1" d="M194 114 C191 106, 198 100, 195 92" />
-          <path class="ls-wsteam-2" d="M201 112 C198 104, 205 97, 202 88" />
-          <path class="ls-wsteam-3" d="M208 115 C205 107, 212 101, 209 93" />
-        </g>
-      </g>
-
-      <!-- Staff 1 (at Espresso Machine) -->
-      <g>
-        <circle cx="250" cy="88" r="11" fill="#F3C6A5" />
-        <path d="M240 86 C241 75, 260 75, 261 88 C258 83, 245 83, 240 86 Z" fill="#5C3A21" />
-        <path d="M236 104 C236 98, 264 98, 264 104 L268 144 L232 144 Z" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1" />
-        <rect x="240" y="110" width="20" height="34" rx="3" fill="#047857" opacity="0.9" />
-      </g>
-
-      <!-- Staff 2 (Barista Pouring Latte behind Front Counter) -->
-      <g>
-        <circle cx="328" cy="96" r="12" fill="#F3C6A5" />
-        <path d="M316 94 C317 82, 340 82, 340 94 C336 89, 321 89, 316 94 Z" fill="#3F2A1D" />
-        <path d="M312 112 C312 106, 344 106, 344 112 L348 158 L308 158 Z" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1" />
-        <rect x="317" y="118" width="22" height="40" rx="3" fill="#8D5F33" />
-        <!-- Animated pouring arm -->
-        <g class="ls-barista-arm">
-          <path d="M336 122 L354 134 L349 140 L332 129 Z" fill="#F3C6A5" />
-          <path d="M352 132 L363 130 L361 141 L350 140 Z" fill="#CBD5E1" stroke="#64748B" stroke-width="0.8" />
-        </g>
-        <!-- Latte Cup on Counter + Gentle Steam -->
-        <ellipse cx="354" cy="160" rx="11" ry="3.5" fill="#E2E8F0" />
-        <path d="M346 150 h16 v7 a5 5 0 0 1 -5 5 h-6 a5 5 0 0 1 -5 -5 z" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1" />
-        <g class="${steamClass}" fill="none" stroke="${theme.steamColor}" stroke-width="1.6" stroke-linecap="round">
-          <path class="ls-wsteam-1" d="M351 146 C349 141, 353 137, 351 132" />
-          <path class="ls-wsteam-2" d="M356 145 C354 139, 358 135, 356 130" />
-        </g>
-      </g>
-
-      <!-- Front Wooden Bar Counter (2.5D Isometric Angle) -->
-      <g>
-        <polygon points="222,190 462,130 510,148 278,220" fill="${theme.woodTop}" stroke="${theme.woodDark}" stroke-opacity="0.35" stroke-width="1.2" />
-        <polygon points="222,190 278,220 278,270 222,248" fill="${theme.woodDark}" />
-        <polygon points="278,220 510,148 510,214 278,270" fill="${theme.woodSide}" />
-        <!-- POS Tablet on Counter -->
-        <polygon points="276,178 302,171 306,188 280,196" fill="#1E293B" stroke="#0F172A" stroke-width="1.2" />
-        <polygon points="280,180 299,175 302,186 283,191" fill="#10B981" opacity="0.82" />
-      </g>
-
-      <!-- Seated Customer at Bar Counter -->
-      <g>
-        <!-- Bar Stool -->
-        <line x1="422" y1="214" x2="416" y2="254" stroke="${theme.woodDark}" stroke-width="3.5" stroke-linecap="round" />
-        <line x1="444" y1="214" x2="450" y2="254" stroke="${theme.woodDark}" stroke-width="3.5" stroke-linecap="round" />
-        <ellipse cx="433" cy="212" rx="19" ry="6" fill="${theme.woodTop}" stroke="${theme.woodDark}" stroke-width="1.2" />
-        <!-- Customer Figure -->
-        <circle cx="426" cy="112" r="12" fill="#F3C6A5" />
-        <path d="M416 109 C418 98, 439 98, 439 113 C434 107, 422 106, 416 109 Z" fill="#27272A" />
-        <path d="M412 128 C416 122, 444 122, 448 134 L452 174 L412 176 Z" fill="#D97706" />
-        <path d="M412 174 L452 174 L446 212 L416 206 Z" fill="#334155" />
-        <!-- Animated Customer Hand + Cup -->
-        <g class="ls-customer-hand">
-          <path d="M416 144 L394 150 L396 157 L418 152 Z" fill="#F3C6A5" />
-          <rect x="384" y="142" width="12" height="12" rx="2.5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1" />
-        </g>
-      </g>
-
-      <!-- Left & Right Potted Greenery -->
-      <g>
-        <ellipse cx="46" cy="204" rx="18" ry="6" fill="#9A6B46" />
-        <path d="M30 204 L34 236 L58 236 L62 204 Z" fill="#B58158" />
-        <path d="M46 202 C30 184, 20 166, 26 150 C38 160, 44 176, 46 202 Z" fill="#059669" />
-        <path d="M46 202 C44 174, 48 148, 56 138 C60 156, 56 178, 46 202 Z" fill="#10B981" />
-        <path d="M46 202 C60 182, 74 168, 70 154 C58 164, 52 180, 46 202 Z" fill="#047857" />
-
-        <path d="M598 196 C588 176, 582 158, 590 144 C600 156, 602 174, 598 196 Z" fill="#10B981" />
-        <path d="M602 196 C610 174, 622 158, 624 148 C616 164, 610 180, 602 196 Z" fill="#059669" />
-      </g>
-
-      <!-- INTERACTIVE HOTSPOT 1: Hanging Order Ticket Rail -> Kasir -->
-      <g
-        data-living-go="kasir"
-        role="button"
-        tabindex="0"
-        class="ls-kitchen-hotspot"
-        aria-label="Gantungan Nota — ${txCount} transaksi hari ini"
-      >
-        <title>Klik untuk buka Kasir (${txCount} transaksi hari ini)</title>
-        <rect x="374" y="24" width="136" height="62" rx="10" fill="transparent" class="ls-hotspot-bg" />
-        <rect x="378" y="34" width="126" height="5" rx="2.5" fill="${theme.woodDark}" />
-        ${ticketsSvg}
-        ${
-          txCount > 0
-            ? `
-              <g transform="translate(454, 78)">
-                <rect x="0" y="0" width="58" height="19" rx="9.5" fill="#047857" />
-                <text x="29" y="13" text-anchor="middle" font-size="9.5" font-weight="600" fill="#FFFFFF" font-family="Poppins, sans-serif">
+      <!-- Dynamic Hanging Order Tickets Rail on Upper-Right Wall -->
+      ${
+        visibleTickets > 0
+          ? `
+            <g class="ls-kitchen-hotspot pointer-events-auto" data-living-go="kasir" role="button" tabindex="0">
+              <title>Klik untuk buka Kasir (${txCount} transaksi hari ini)</title>
+              <rect x="822" y="42" width="252" height="96" rx="14" fill="transparent" class="ls-hotspot-bg" />
+              <rect x="828" y="54" width="240" height="7" rx="3.5" fill="#7C5332" stroke="#5A3A20" stroke-width="1" />
+              ${ticketsSvg}
+              <g transform="translate(972, 122)">
+                <rect x="0" y="0" width="96" height="28" rx="14" fill="#047857" />
+                <text x="48" y="18.5" text-anchor="middle" font-size="14" font-weight="600" fill="#FFFFFF" font-family="Poppins, sans-serif">
                   +${txCount} order
                 </text>
               </g>
-            `
-            : ''
-        }
-      </g>
-
-      <!-- INTERACTIVE HOTSPOT 2: Mini Target Glass Vessel on Right Counter -> Simulasi -->
-      <g
-        data-living-go="simulasi"
-        role="button"
-        tabindex="0"
-        class="ls-kitchen-hotspot"
-        aria-label="Teko Target — Tercapai ${targetProgress}%"
-      >
-        <title>Target Cuan Harian ${targetProgress}% — Klik untuk buka Simulasi</title>
-        <rect x="516" y="152" width="40" height="50" rx="8" fill="transparent" class="ls-hotspot-bg" />
-        <rect x="524" y="162" width="24" height="32" rx="4" fill="rgba(255,255,255,0.75)" stroke="#64748B" stroke-width="1.4" />
-        <g clip-path="url(#lk-teko-clip)">
-          <rect x="524" y="${fillY}" width="24" height="${fillH}" fill="#10B981" class="ls-target-liquid" />
-          <rect x="524" y="${fillY}" width="24" height="3" fill="#6EE7B7" opacity="0.9" />
-        </g>
-      </g>
+            </g>
+          `
+          : ''
+      }
     </svg>
   `;
 }
@@ -514,7 +300,7 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
         class="ls-bento-tile h-full p-3.5 sm:p-4 flex flex-col gap-3 bg-surface"
         aria-label="Living Kitchen — Dapur LabaSaji"
       >
-        <!-- Compact Top Header (No duplicate period filter) -->
+        <!-- Compact Top Header -->
         <div class="flex items-center justify-between gap-2 px-1">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-2 h-2 rounded-full bg-brand shrink-0 ls-status-pulse" aria-hidden="true"></span>
@@ -535,21 +321,35 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
           </button>
         </div>
 
-        <!-- Full-Bleed 2.5D Flat-Vector Viewport -->
-        <div class="ls-living-viewport relative rounded-[16px] overflow-hidden border border-borderDefault min-h-[225px] sm:min-h-[250px] flex-1">
+        <!-- Full-Bleed 2.5D Isometric Illustrated Viewport + Live SVG Motion Layer -->
+        <div class="ls-living-viewport relative rounded-[16px] overflow-hidden border border-borderDefault min-h-[245px] sm:min-h-[275px] flex-1 flex flex-col justify-between">
+          <!-- Layer 1: Local Crisp 2.5D Isometric Café Illustration -->
+          <img
+            src="./assets/living-kitchen-scene.jpg"
+            alt="Ilustrasi suasana dapur ${escapeHtml(bizName)}"
+            class="absolute inset-0 w-full h-full object-cover object-center transition-all duration-500 select-none pointer-events-none"
+            style="filter: ${theme.imgFilter};"
+            loading="eager"
+            decoding="async"
+          />
+
+          <!-- Layer 2: Dynamic Time-of-Day Lighting Tint -->
+          <div
+            class="absolute inset-0 pointer-events-none transition-all duration-500"
+            style="background: ${theme.tintOverlay};"
+            aria-hidden="true"
+          ></div>
+
+          <!-- Layer 3: Continuous SVG Motion Overlay (Steam, Pendant Glow, Hanging Tickets) -->
           <div class="absolute inset-0">
-            ${buildLivingKitchenSvg({
-              theme,
-              txCount: metrics.txCount,
-              targetProgress: metrics.targetProgress,
-            })}
+            ${buildLiveMotionOverlaySvg({ theme, txCount: metrics.txCount })}
           </div>
 
-          <!-- Top-Left Real-Time Today Revenue Overlay (High-Contrast Glass Backdrop) -->
+          <!-- Layer 4: Top-Left Real-Time Today Revenue Overlay (High-Contrast Glass Pill) -->
           <div class="relative z-10 p-3 sm:p-4 pointer-events-none">
             <div
-              class="inline-flex flex-col items-start px-3 py-2 rounded-[14px] backdrop-blur-md border"
-              style="background:${theme.isDark ? 'rgba(15,23,42,0.72)' : 'rgba(255,255,255,0.82)'}; border-color:${theme.isDark ? 'rgba(148,163,184,0.28)' : 'rgba(255,255,255,0.9)'};"
+              class="inline-flex flex-col items-start px-3 py-2 rounded-[14px] backdrop-blur-md border shadow-sm"
+              style="background:${theme.isDark ? 'rgba(15,23,42,0.74)' : 'rgba(255,255,255,0.86)'}; border-color:${theme.isDark ? 'rgba(148,163,184,0.28)' : 'rgba(255,255,255,0.95)'};"
             >
               <p
                 id="living-today-rev"
@@ -567,8 +367,8 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
             </div>
           </div>
 
-          <!-- Bottom Floating Interactive Shortcuts & Mood Selector -->
-          <div class="relative z-10 mt-10 sm:mt-14 px-2.5 sm:px-3.5 pb-2.5 sm:pb-3 flex flex-wrap items-end justify-between gap-2">
+          <!-- Layer 5: Bottom Floating Interactive Shortcuts & Mood Selector -->
+          <div class="relative z-10 mt-14 sm:mt-16 px-2.5 sm:px-3.5 pb-2.5 sm:pb-3 flex flex-wrap items-end justify-between gap-2">
             <!-- Shortcut 1: Gantungan Nota -> Kasir -->
             <button
               type="button"
@@ -593,7 +393,7 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
 
             <!-- Center Mood Pill Selector (Auto / Pagi / Siang / Sore / Malam) -->
             <div
-              class="inline-flex items-center gap-0.5 p-1 rounded-full border backdrop-blur-md max-w-full"
+              class="inline-flex items-center gap-0.5 p-1 rounded-full border backdrop-blur-md max-w-full shadow-sm"
               style="background:${theme.isDark ? 'rgba(15,23,42,0.84)' : 'rgba(255,255,255,0.92)'}; border-color:${theme.isDark ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.1)'};"
               role="group"
               aria-label="Pilih suasana pencahayaan dapur"
@@ -622,7 +422,7 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
               type="button"
               data-living-go="simulasi"
               class="ls-spring-press inline-flex items-center gap-2 px-2.5 py-2 rounded-[12px] backdrop-blur-md border text-left shadow-sm"
-              style="background:rgba(255,255,255,0.9); border-color:rgba(15,23,42,0.1);"
+              style="background:rgba(255,255,255,0.92); border-color:rgba(15,23,42,0.1);"
               title="Klik untuk buka Target Cuan & BEP"
             >
               <span class="relative w-7 h-7 rounded-[8px] bg-subtle border border-borderDefault overflow-hidden flex items-end justify-center shrink-0">

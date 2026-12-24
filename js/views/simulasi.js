@@ -29,6 +29,7 @@ import {
   calculateMenuMargin,
   showToast,
   refreshIcons,
+  buildMenuThumbnailSvg,
 } from '../utils.js';
 import {
   initSlidingPillGroup,
@@ -207,9 +208,12 @@ function renderPromoSubTab(container, { menus, settings }) {
       <!-- Right: Live Comparison Result (Bento Split Panel, Zero-CLS) -->
       <section class="ls-bento-tile p-5 lg:col-span-7 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-borderDefault">
-          <div>
-            <p class="text-[12px] font-medium text-inkMuted">Hasil Simulasi Promo (${escapeHtml(getChannelLabel(promoState.channelKey))})</p>
-            <h3 class="text-[17px] font-semibold text-ink mt-0.5">${escapeHtml(menu.name)}</h3>
+          <div class="flex items-center gap-3 min-w-0">
+            ${buildMenuThumbnailSvg(menu)}
+            <div class="min-w-0">
+              <p class="text-[12px] font-medium text-inkMuted">Hasil Simulasi Promo (${escapeHtml(getChannelLabel(promoState.channelKey))})</p>
+              <h3 class="text-[17px] font-semibold text-ink mt-0.5 truncate">${escapeHtml(menu.name)}</h3>
+            </div>
           </div>
           <span id="sim-res-badge" class="${statusMeta.pillClass} !text-[12px] !px-3 !py-1 tabular-nums ls-kinetic-val">
             Status: ${sim.statusLabel} (${formatPercent(sim.promoMargin)})
@@ -469,6 +473,7 @@ function renderBundlingSubTab(container, { menus, settings }) {
                 <label class="px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer ${checked ? 'bg-brandSoft/40' : 'bg-surface hover:bg-subtle/40'} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}">
                   <div class="flex items-center gap-2.5 min-w-0">
                     <input type="checkbox" data-bundle-chk="${escapeHtml(m.id)}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} class="w-4 h-4 accent-brand shrink-0" />
+                    ${buildMenuThumbnailSvg(m, { sizeClass: 'w-8 h-8' })}
                     <div class="min-w-0">
                       <p class="text-[13px] font-semibold text-ink truncate">${escapeHtml(m.name)}</p>
                       <p class="text-[11px] text-inkMuted tabular-nums">HPP ${formatRupiah(m.hpp)}</p>

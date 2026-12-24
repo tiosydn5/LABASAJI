@@ -23,6 +23,7 @@ import {
   generateId,
   showToast,
   refreshIcons,
+  buildMenuThumbnailSvg,
 } from '../utils.js';
 import { animateScaleBars, initSlidingPillGroup } from '../motionEngine.js';
 
@@ -810,14 +811,17 @@ export async function renderMenuTab(container, { onMutated, onSwitchSubTab, onOp
                               : 'bg-danger';
                         return `
                           <div class="px-4 lg:px-5 py-3.5 grid grid-cols-1 md:grid-cols-12 gap-3 items-center hover:bg-subtle/30 transition-colors">
-                            <div class="md:col-span-3 min-w-0">
-                              <div class="flex items-center gap-2 flex-wrap">
-                                <p class="text-[14px] font-semibold text-ink truncate">${escapeHtml(menu.name)}</p>
-                                <span class="ls-pill ls-pill-neutral">${escapeHtml(menu.category || 'Umum')}</span>
+                            <div class="md:col-span-3 flex items-center gap-3 min-w-0">
+                              ${buildMenuThumbnailSvg(menu)}
+                              <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                  <p class="text-[14px] font-semibold text-ink truncate">${escapeHtml(menu.name)}</p>
+                                  <span class="ls-pill ls-pill-neutral">${escapeHtml(menu.category || 'Umum')}</span>
+                                </div>
+                                <p class="text-[12px] text-inkMuted tabular-nums mt-0.5">
+                                  ${itemCount} komponen resep &bull; ${Math.max(1, safeNum(menu.portions, 1))} porsi/resep
+                                </p>
                               </div>
-                              <p class="text-[12px] text-inkMuted tabular-nums mt-0.5">
-                                ${itemCount} komponen resep &bull; ${Math.max(1, safeNum(menu.portions, 1))} porsi/resep
-                              </p>
                             </div>
 
                             <div class="md:col-span-2 flex md:block items-center justify-between md:text-right">

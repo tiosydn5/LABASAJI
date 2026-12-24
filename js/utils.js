@@ -368,3 +368,142 @@ export function refreshIcons() {
     window.lucide.createIcons();
   }
 }
+
+/**
+ * Shared crisp flat-vector culinary thumbnail SVG for menus across Dashboard, Dapur, Kasir & Simulasi.
+ * Zero emoji, zero external CDN assets.
+ */
+export function buildMenuThumbnailSvg(menu, { sizeClass = 'w-9 h-9' } = {}) {
+  const name = `${menu?.name || ''} ${menu?.category || ''}`.toLowerCase();
+
+  // Matcha / Tea / Es Teh
+  if (name.includes('matcha') || name.includes('greentea') || name.includes('green tea') || name.includes('teh') || name.includes('tea')) {
+    return `
+      <svg viewBox="0 0 36 36" class="${sizeClass} shrink-0" aria-hidden="true">
+        <rect x="0" y="0" width="36" height="36" rx="10" fill="#ECFDF5" />
+        <path d="M11 11 h14 l-1.5 16 a3 3 0 0 1 -3 2.5 h-5 a3 3 0 0 1 -3 -2.5 z" fill="#FFFFFF" stroke="#059669" stroke-width="1.3" />
+        <path d="M12.2 16 h11.6 l-1 10.5 a2 2 0 0 1 -2 1.8 h-5.6 a2 2 0 0 1 -2 -1.8 z" fill="#34D399" />
+        <rect x="10" y="9" width="16" height="3" rx="1.5" fill="#047857" />
+        <line x1="20" y1="5" x2="18.5" y2="11" stroke="#047857" stroke-width="1.8" stroke-linecap="round" />
+      </svg>
+    `;
+  }
+
+  // Bakery / Croissant / Roti / Kue / Donat / Brownies
+  if (
+    name.includes('croissant') ||
+    name.includes('roti') ||
+    name.includes('bakery') ||
+    name.includes('cake') ||
+    name.includes('kue') ||
+    name.includes('pastry') ||
+    name.includes('cookies') ||
+    name.includes('donat') ||
+    name.includes('brownies') ||
+    name.includes('muffin')
+  ) {
+    return `
+      <svg viewBox="0 0 36 36" class="${sizeClass} shrink-0" aria-hidden="true">
+        <rect x="0" y="0" width="36" height="36" rx="10" fill="#FFFBEB" />
+        <path d="M8 22 C8 14, 15 11, 18 11 C21 11, 28 14, 28 22 C28 24.5, 25.5 25.5, 23 24.5 C21 23.5, 19.5 23, 18 23 C16.5 23, 15 23.5, 13 24.5 C10.5 25.5, 8 24.5, 8 22 Z" fill="#F59E0B" stroke="#B45309" stroke-width="1.2" />
+        <path d="M14 12.5 C13.5 16, 13.5 19.5, 14.5 23" fill="none" stroke="#B45309" stroke-width="1.2" stroke-linecap="round" opacity="0.7" />
+        <path d="M22 12.5 C22.5 16, 22.5 19.5, 21.5 23" fill="none" stroke="#B45309" stroke-width="1.2" stroke-linecap="round" opacity="0.7" />
+      </svg>
+    `;
+  }
+
+  // Rice Bowl / Ayam / Geprek / Nasi / Mie / Soto / Bakso / Makanan Utama
+  if (
+    name.includes('bowl') ||
+    name.includes('nasi') ||
+    name.includes('ayam') ||
+    name.includes('geprek') ||
+    name.includes('sambal') ||
+    name.includes('beef') ||
+    name.includes('sapi') ||
+    name.includes('mie') ||
+    name.includes('soto') ||
+    name.includes('bakso') ||
+    name.includes('sate') ||
+    name.includes('makanan')
+  ) {
+    return `
+      <svg viewBox="0 0 36 36" class="${sizeClass} shrink-0" aria-hidden="true">
+        <rect x="0" y="0" width="36" height="36" rx="10" fill="#FFF7ED" />
+        <path d="M8 18 h20 a10 10 0 0 1 -20 0 z" fill="#EA580C" />
+        <ellipse cx="18" cy="18" rx="10" ry="3.2" fill="#FED7AA" stroke="#C2410C" stroke-width="1.1" />
+        <circle cx="15" cy="17" r="2.2" fill="#F59E0B" />
+        <circle cx="20.5" cy="17.2" r="2" fill="#10B981" />
+        <rect x="13" y="27" width="10" height="2.2" rx="1.1" fill="#9A3412" />
+      </svg>
+    `;
+  }
+
+  // Coffee / Kopi / Espresso / Latte / Americano
+  if (
+    name.includes('kopi') ||
+    name.includes('coffee') ||
+    name.includes('espresso') ||
+    name.includes('latte') ||
+    name.includes('americano') ||
+    name.includes('cappuccino') ||
+    name.includes('aren') ||
+    name.includes('oat') ||
+    name.includes('mocha')
+  ) {
+    return `
+      <svg viewBox="0 0 36 36" class="${sizeClass} shrink-0" aria-hidden="true">
+        <rect x="0" y="0" width="36" height="36" rx="10" fill="#F5F3EF" />
+        <path d="M11 12 h14 l-1.5 15 a3 3 0 0 1 -3 2.5 h-5 a3 3 0 0 1 -3 -2.5 z" fill="#FFFFFF" stroke="#78716C" stroke-width="1.2" />
+        <path d="M12.2 17.5 h11.6 l-1 9 a2 2 0 0 1 -2 1.8 h-5.6 a2 2 0 0 1 -2 -1.8 z" fill="#92400E" opacity="0.88" />
+        <path d="M12 15 h12 v3 h-12 z" fill="#FDE68A" opacity="0.85" />
+        <rect x="10" y="9.5" width="16" height="3" rx="1.5" fill="#44403C" />
+      </svg>
+    `;
+  }
+
+  // Chocolate / Boba / Jus / Minuman
+  if (
+    name.includes('cokelat') ||
+    name.includes('choco') ||
+    name.includes('boba') ||
+    name.includes('jus') ||
+    name.includes('juice') ||
+    name.includes('minuman') ||
+    name.includes('drink') ||
+    name.includes('es ')
+  ) {
+    return `
+      <svg viewBox="0 0 36 36" class="${sizeClass} shrink-0" aria-hidden="true">
+        <rect x="0" y="0" width="36" height="36" rx="10" fill="#EFF6FF" />
+        <path d="M11 11 h14 l-1.5 16 a3 3 0 0 1 -3 2.5 h-5 a3 3 0 0 1 -3 -2.5 z" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.2" />
+        <path d="M12.2 16.5 h11.6 l-1 10 a2 2 0 0 1 -2 1.8 h-5.6 a2 2 0 0 1 -2 -1.8 z" fill="#60A5FA" opacity="0.88" />
+        <line x1="20.5" y1="5.5" x2="18.5" y2="12" stroke="#2563EB" stroke-width="1.8" stroke-linecap="round" />
+      </svg>
+    `;
+  }
+
+  // Snack / Cemilan / Dimsum / Kentang
+  if (name.includes('snack') || name.includes('cemilan') || name.includes('kentang') || name.includes('fries') || name.includes('dimsum') || name.includes('pisang')) {
+    return `
+      <svg viewBox="0 0 36 36" class="${sizeClass} shrink-0" aria-hidden="true">
+        <rect x="0" y="0" width="36" height="36" rx="10" fill="#FEFCE8" />
+        <rect x="10" y="16" width="16" height="12" rx="3" fill="#CA8A04" />
+        <rect x="12" y="10" width="3" height="8" rx="1.2" fill="#FACC15" />
+        <rect x="16.5" y="8.5" width="3" height="9.5" rx="1.2" fill="#FDE047" />
+        <rect x="21" y="10.5" width="3" height="7.5" rx="1.2" fill="#FACC15" />
+      </svg>
+    `;
+  }
+
+  // Default Culinary Dish
+  return `
+    <svg viewBox="0 0 36 36" class="${sizeClass} shrink-0" aria-hidden="true">
+      <rect x="0" y="0" width="36" height="36" rx="10" fill="#ECFDF5" />
+      <circle cx="18" cy="19" r="9.5" fill="#FFFFFF" stroke="#047857" stroke-width="1.4" />
+      <circle cx="18" cy="19" r="5.5" fill="#D1FAE5" />
+      <path d="M18 8 v2.5" stroke="#047857" stroke-width="1.6" stroke-linecap="round" />
+    </svg>
+  `;
+}
+

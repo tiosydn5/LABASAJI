@@ -29,6 +29,7 @@ import {
   copyTextToClipboard,
   showToast,
   refreshIcons,
+  buildMenuThumbnailSvg,
 } from '../utils.js';
 import {
   applyBentoStagger,
@@ -584,10 +585,13 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
                                   inCartQty > 0 ? '!border-brand bg-brandSoft/25' : ''
                                 }"
                               >
-                                <div class="flex items-start justify-between gap-2 w-full">
-                                  <div class="min-w-0">
-                                    <p class="text-[14px] font-semibold text-ink leading-snug line-clamp-2">${escapeHtml(menu.name)}</p>
-                                    <p class="text-[11px] text-inkMuted mt-0.5">${escapeHtml(menu.category || 'Umum')}</p>
+                                <div class="flex items-start justify-between gap-2.5 w-full">
+                                  <div class="flex items-start gap-2.5 min-w-0">
+                                    ${buildMenuThumbnailSvg(menu)}
+                                    <div class="min-w-0">
+                                      <p class="text-[14px] font-semibold text-ink leading-snug line-clamp-2">${escapeHtml(menu.name)}</p>
+                                      <p class="text-[11px] text-inkMuted mt-0.5">${escapeHtml(menu.category || 'Umum')}</p>
+                                    </div>
                                   </div>
                                   ${
                                     inCartQty > 0
