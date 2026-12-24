@@ -18,6 +18,12 @@ import { openMonthlyReportModal, exportTransactionsCSV, exportExpensesCSV } from
 import { isPro, getLicenseInfo, revokeDevice, deactivateThisDevice } from '../license.js';
 import { isStandaloneMode, triggerInstallApp } from '../pwaInstall.js';
 import { APP_CONFIG, getSupportContactMeta } from '../config.js';
+import {
+  getStoredQrisImage,
+  saveStoredQrisImage,
+  removeStoredQrisImage,
+  compressQrisImageFile,
+} from '../storeExtras.js';
 import { escapeHtml, formatRupiah, formatDate, showToast, refreshIcons } from '../utils.js';
 
 const PLACEHOLDER_CONFIG = {
@@ -165,6 +171,7 @@ export async function renderSettingsModalContent(
   const lic = getLicenseInfo();
   const proActive = isPro();
   const support = getSupportContactMeta();
+  const storedQris = getStoredQrisImage();
 
   bodyEl.innerHTML = `
     <!-- Section 0: Status Lisensi & Perangkat -->
@@ -368,6 +375,59 @@ export async function renderSettingsModalContent(
         <button type="submit" class="ls-btn-primary">Simpan Perubahan</button>
       </div>
     </form>
+
+    <hr class="border-borderDefault" />
+
+    <!-- Section 1B: QRIS Toko (Opsional, 100% Lokal) -->
+    <div class="space-y-3">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="text-[14px] font-semibold text-ink">QRIS Toko (Opsional)</h3>
+          <p class="text-[12px] text-inkMuted mt-0.5">
+            Foto QRIS disimpan 100% lokal di perangkat Anda untuk ditampilkan cepat saat pembayaran di Kasir.
+          </p>
+        </div>
+        <span class="ls-pill ${storedQris ? 'ls-pill-sehat' : 'ls-pill-neutral'} shrink-0">
+          ${storedQris ? 'Terpasang' : 'Belum Ada'}
+        </span>
+      </div>
+
+      ${
+        storedQris
+          ? `
+            <div class="p-3.5 rounded-[12px] border border-borderDefault bg-subtle/40 flex flex-col sm:flex-row sm:items-center gap-3.5">
+              <div class="w-24 h-24 rounded-[10px] bg-white border border-borderDefault p-1.5 flex items-center justify-center shrink-0">
+                <img src="${escapeHtml(storedQris)}" alt="Preview QRIS Toko" class="max-w-full max-h-full object-contain rounded-[6px]" />
+              </div>
+              <div class="flex-1 space-y-2">
+                <p class="text-[12px] text-inkSecondary leading-relaxed">
+                  QRIS siap ditampilkan di layar Kasir saat metode pembayaran <strong>QRIS</strong> dipilih.
+                </p>
+                <div class="flex flex-wrap items-center gap-2">
+                  <label for="input-qris-upload" class="ls-btn-secondary !min-h-[36px] text-[12px] px-3">
+                    <i data-lucide="image" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+                    <span>Ganti QRIS</span>
+                    <input id="input-qris-upload" type="file" accept="image/*" class="sr-only" />
+                  </label>
+                  <button type="button" id="btn-delete-qris" class="ls-btn-danger !min-h-[36px] text-[12px] px-3">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                    <span>Hapus QRIS</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          `
+          : `
+            <div class="flex flex-wrap items-center gap-2.5">
+              <label for="input-qris-upload" class="ls-btn-secondary text-[13px]">
+                <i data-lucide="qr-code" class="w-4 h-4 text-brand" aria-hidden="true"></i>
+                <span>Upload Foto QRIS Toko</span>
+                <input id="input-qris-upload" type="file" accept="image/*" class="sr-only" />
+              </label>
+            </div>
+          `
+      }
+    </div>
 
     <hr class="border-borderDefault" />
 
@@ -648,6 +708,45 @@ export async function renderSettingsModalContent(
     showToast('Pengaturan usaha & tarif channel berhasil disimpan.');
     await onDataChanged();
     onClose();
+  });
+
+  // QRIS Toko upload (client-side canvas resize/compress) & delete
+  const qrisInput = bodyEl.querySelector('#input-qris-upload');
+  qrisInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressedDataUrl = await compressQrisImageFile(file, { maxWidth: 800, quality: 0.85 });
+      saveStoredQrisImage(compressedDataUrl);
+      showToast('Foto QRIS toko berhasil disimpan secara lokal.');
+      await renderSettingsModalContent(bodyEl, {
+        onDataChanged,
+        onClose,
+        onActivateCashierMode,
+        onOpenUpgrade,
+        deferredInstallPrompt,
+        onInstallTriggered,
+      });
+      await onDataChanged();
+    } catch (err) {
+      showToast(err.message || 'Gagal menyimpan foto QRIS.', 'danger');
+    } finally {
+      qrisInput.value = '';
+    }
+  });
+
+  bodyEl.querySelector('#btn-delete-qris')?.addEventListener('click', async () => {
+    removeStoredQrisImage();
+    showToast('Foto QRIS toko dihapus dari perangkat.', 'info');
+    await renderSettingsModalContent(bodyEl, {
+      onDataChanged,
+      onClose,
+      onActivateCashierMode,
+      onOpenUpgrade,
+      deferredInstallPrompt,
+      onInstallTriggered,
+    });
+    await onDataChanged();
   });
 
   // License & Device Management handlers

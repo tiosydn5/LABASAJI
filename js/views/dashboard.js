@@ -9,6 +9,7 @@ import { showNotaModal } from './kasirPos.js';
 import { computeMenuEngineeringMatrix } from '../simEngine.js';
 import { openMenuMatrixModal } from './menuMatrix.js';
 import { openMonthlyReportModal } from '../reports.js';
+import { openDailyClosingModal } from '../storeExtras.js';
 import { isPro } from '../license.js';
 import {
   isStandaloneMode,
@@ -432,6 +433,10 @@ export async function renderDashboardView(container, { period, navigate, onDataC
               ? `<button type="button" data-go-route="kasir" class="ls-pill ls-pill-waspada tabular-nums">${d.unpaidKasbonCount} Kasbon Belum Lunas</button>`
               : ''
           }
+          <button type="button" id="btn-dash-daily-closing" class="ls-btn-secondary !min-h-[36px] text-[12px] px-3" title="Kirim ringkasan tutup toko hari ini ke WhatsApp">
+            <i data-lucide="message-circle" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+            <span>Tutup Toko (WA)</span>
+          </button>
           <button type="button" id="btn-dash-monthly-report" class="ls-btn-secondary !min-h-[36px] text-[12px] px-3">
             <i data-lucide="file-text" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
             <span>Rapor Bulanan (PDF)</span>
@@ -788,6 +793,11 @@ export async function renderDashboardView(container, { period, navigate, onDataC
   container.querySelector('#btn-dash-dismiss-install')?.addEventListener('click', () => {
     dismissDashboardInstallBanner();
     container.querySelector('#dash-install-banner')?.remove();
+  });
+
+  // 1-Click Laporan Tutup Toko (WA)
+  container.querySelector('#btn-dash-daily-closing')?.addEventListener('click', () => {
+    openDailyClosingModal({ settings, transactions, expenses, ingredients });
   });
 
   // Rapor Bulanan (PDF A4) — Pro Feature

@@ -11,6 +11,7 @@ import { renderKasirPosTab } from './kasirPos.js';
 import { renderKasirPengeluaranTab } from './kasirPengeluaran.js';
 import { renderKasirKasbonTab } from './kasirKasbon.js';
 import { renderKasirAmplopTab } from './kasirAmplop.js';
+import { openDailyClosingModal } from '../storeExtras.js';
 import { refreshIcons } from '../utils.js';
 
 let activeKasirSubTab = 'pos';
@@ -106,6 +107,10 @@ export async function renderKasirView(container, { period, navigate, onDataChang
                     )
                     .join('')}
                 </div>
+                <button type="button" id="btn-kasir-daily-closing" class="ls-btn-secondary !min-h-[38px] text-[12px] px-3 shrink-0" title="Kirim ringkasan tutup toko hari ini ke WhatsApp">
+                  <i data-lucide="message-circle" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+                  <span>Tutup Toko (WA)</span>
+                </button>
               `
               : ''
           }
@@ -154,6 +159,21 @@ export async function renderKasirView(container, { period, navigate, onDataChang
       if (next && next !== activeKasirSubTab) {
         handleSwitchSubTab(next);
       }
+    });
+  });
+
+  container.querySelector('#btn-kasir-daily-closing')?.addEventListener('click', async () => {
+    const [latestSettings, latestTx, latestExp, latestIng] = await Promise.all([
+      getSettings(),
+      getAll('transactions'),
+      getAll('expenses'),
+      getAll('ingredients'),
+    ]);
+    openDailyClosingModal({
+      settings: latestSettings,
+      transactions: latestTx,
+      expenses: latestExp,
+      ingredients: latestIng,
     });
   });
 

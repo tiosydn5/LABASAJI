@@ -12,6 +12,7 @@ import {
   deleteTransactionWithStockRestore,
 } from '../opsEngine.js';
 import { safeNum } from '../hppEngine.js';
+import { getStoredQrisImage, openQrisPopupModal } from '../storeExtras.js';
 import {
   escapeHtml,
   formatRupiah,
@@ -368,6 +369,37 @@ function renderCartPanelHtml(resolvedCart, financials, settings, { prefix = 'des
               }
             </div>
           `
+          : ''
+      }
+
+      ${
+        posState.paymentMethod === 'QRIS'
+          ? (() => {
+              const hasQris = Boolean(getStoredQrisImage());
+              return hasQris
+                ? `
+                  <div class="p-3 rounded-[12px] bg-brandSoft/50 border border-[#A7F3D0] flex items-center justify-between gap-2.5">
+                    <div class="min-w-0">
+                      <p class="text-[12px] font-semibold text-brand">QRIS Toko Siap Di-scan</p>
+                      <p class="text-[11px] text-inkSecondary">Tunjukkan layar ke pembeli untuk scan pembayaran.</p>
+                    </div>
+                    <button type="button" data-show-qris-popup class="ls-btn-primary !min-h-[36px] px-3 text-[12px] shrink-0 whitespace-nowrap">
+                      <i data-lucide="qr-code" class="w-4 h-4" aria-hidden="true"></i>
+                      <span>Tampilkan QRIS</span>
+                    </button>
+                  </div>
+                `
+                : `
+                  <div class="p-3 rounded-[12px] bg-subtle/70 border border-borderDefault flex items-start gap-2 text-[11.5px] text-inkSecondary leading-relaxed">
+                    <i data-lucide="qr-code" class="w-4 h-4 text-inkMuted shrink-0 mt-0.5" aria-hidden="true"></i>
+                    <span>
+                      Belum pasang foto QRIS?
+                      <button type="button" data-open-settings class="font-semibold text-brand hover:underline">Upload di Pengaturan</button>
+                      agar bisa langsung di-scan pembeli.
+                    </span>
+                  </div>
+                `;
+            })()
           : ''
       }
 
@@ -741,6 +773,15 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
 
     rootEl.querySelector('[data-cust-phone-input]')?.addEventListener('input', (e) => {
       posState.customerPhone = e.target.value;
+    });
+
+    rootEl.querySelector('[data-show-qris-popup]')?.addEventListener('click', () => {
+      const latestResolved = resolveCartItems(menusMap);
+      const latestFin = calculateOrderFinancials(latestResolved, posState.channel, settings);
+      openQrisPopupModal({
+        businessName: settings.businessName,
+        totalAmount: latestFin.totalRevenue,
+      });
     });
 
     rootEl.querySelector('[data-clear-cart]')?.addEventListener('click', () => {
