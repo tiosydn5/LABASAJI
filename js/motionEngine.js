@@ -224,3 +224,135 @@ export function buildAnimatedCheckSvg({ size = 20, strokeWidth = 2.6, color = 'c
     </svg>
   `;
 }
+
+/**
+ * Attach spring press tactile physics to an interactive element.
+ */
+export function springPress(element) {
+  if (!element) return;
+  element.classList.add('ls-spring-press');
+}
+
+/**
+ * Convenience alias for choreographed Bento entrance.
+ */
+export function staggerEntrance(containerOrSelector, itemSelector = '[data-bento-tile]', stepMs = 40) {
+  const root =
+    typeof containerOrSelector === 'string'
+      ? document.querySelector(containerOrSelector)
+      : containerOrSelector;
+  applyBentoStagger(root, { selector: itemSelector, stepMs });
+}
+
+/**
+ * Celebrate daily target reached (>= 100%) with lightweight geometric particles.
+ */
+export function celebrateTarget(cardEl, opts = {}) {
+  triggerTargetCelebration(cardEl, opts);
+}
+
+/**
+ * Animate SVG Donut Chart segments smoothly via stroke-dashoffset (800ms ease-out).
+ */
+export function animateDonutCharts(rootEl) {
+  if (!rootEl) return;
+  const circles = rootEl.querySelectorAll('[data-donut-offset]');
+  if (circles.length === 0) return;
+
+  if (prefersReducedMotion()) {
+    circles.forEach((c) => {
+      c.style.strokeDashoffset = c.dataset.donutOffset;
+    });
+    return;
+  }
+
+  circles.forEach((c) => {
+    const circ = c.dataset.donutCircumference || '264';
+    c.style.strokeDashoffset = circ;
+  });
+
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      circles.forEach((c) => {
+        c.style.strokeDashoffset = c.dataset.donutOffset;
+      });
+    });
+  });
+}
+
+/**
+ * Animate 3-axis Polar Spider Radar polygon from center (cx, cy) outward to target points.
+ */
+export function animateRadarPolygons(rootEl, { duration = 750 } = {}) {
+  if (!rootEl) return;
+  const polys = rootEl.querySelectorAll('[data-radar-points]');
+  if (polys.length === 0) return;
+
+  polys.forEach((poly) => {
+    const targetPts = (poly.dataset.radarPoints || '')
+      .trim()
+      .split(/\s+/)
+      .map((pair) => pair.split(',').map(Number))
+      .filter((p) => p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+    const cx = Number(poly.dataset.radarCx) || 80;
+    const cy = Number(poly.dataset.radarCy) || 82;
+
+    if (targetPts.length < 3) return;
+
+    if (prefersReducedMotion() || duration <= 0) {
+      poly.setAttribute('points', targetPts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' '));
+      return;
+    }
+
+    const startTime = performance.now();
+    function tick(now) {
+      const t = Math.min(1, (now - startTime) / duration);
+      // Cubic ease-out matching cubic-bezier(0.22, 1, 0.36, 1)
+      const eased = 1 - Math.pow(1 - t, 3);
+      const pts = targetPts
+        .map(([tx, ty]) => {
+          const x = cx + (tx - cx) * eased;
+          const y = cy + (ty - cy) * eased;
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        })
+        .join(' ');
+      poly.setAttribute('points', pts);
+      if (t < 1) {
+        window.requestAnimationFrame(tick);
+      }
+    }
+
+    window.requestAnimationFrame(tick);
+  });
+}
+
+/**
+ * Animate 3D glassmorphic liquid tubes rising smoothly from bottom via GPU scaleY.
+ */
+export function animateLiquidTubes(rootEl) {
+  if (!rootEl) return;
+  const fills = rootEl.querySelectorAll('[data-liquid-scale]');
+  if (fills.length === 0) return;
+
+  if (prefersReducedMotion()) {
+    fills.forEach((el) => {
+      const ratio = Math.min(1, Math.max(0.08, Number(el.dataset.liquidScale) || 0.08));
+      el.style.transform = `scaleY(${ratio})`;
+    });
+    return;
+  }
+
+  fills.forEach((el) => {
+    el.style.transform = 'scaleY(0.05)';
+  });
+
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      fills.forEach((el) => {
+        const ratio = Math.min(1, Math.max(0.08, Number(el.dataset.liquidScale) || 0.08));
+        el.style.transform = `scaleY(${ratio})`;
+      });
+    });
+  });
+}
+
