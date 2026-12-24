@@ -384,48 +384,61 @@ export async function renderSettingsModalContent(
         <div>
           <h3 class="text-[14px] font-semibold text-ink">QRIS Toko (Opsional)</h3>
           <p class="text-[12px] text-inkMuted mt-0.5">
-            Foto QRIS disimpan 100% lokal di perangkat Anda untuk ditampilkan cepat saat pembayaran di Kasir.
+            ${
+              proActive
+                ? 'Foto QRIS disimpan 100% lokal di perangkat Anda untuk ditampilkan cepat saat pembayaran di Kasir.'
+                : 'Foto QRIS disimpan 100% lokal di perangkat Anda untuk ditampilkan cepat saat pembayaran di layar Kasir POS (LabaSaji Pro).'
+            }
           </p>
         </div>
-        <span class="ls-pill ${storedQris ? 'ls-pill-sehat' : 'ls-pill-neutral'} shrink-0">
-          ${storedQris ? 'Terpasang' : 'Belum Ada'}
+        <span class="ls-pill ${!proActive ? 'ls-pill-sehat' : storedQris ? 'ls-pill-sehat' : 'ls-pill-neutral'} shrink-0">
+          ${!proActive ? 'Fitur Pro' : storedQris ? 'Terpasang' : 'Belum Ada'}
         </span>
       </div>
 
       ${
-        storedQris
+        !proActive
           ? `
-            <div class="p-3.5 rounded-[12px] border border-borderDefault bg-subtle/40 flex flex-col sm:flex-row sm:items-center gap-3.5">
-              <div class="w-24 h-24 rounded-[10px] bg-white border border-borderDefault p-1.5 flex items-center justify-center shrink-0">
-                <img src="${escapeHtml(storedQris)}" alt="Preview QRIS Toko" class="max-w-full max-h-full object-contain rounded-[6px]" />
-              </div>
-              <div class="flex-1 space-y-2">
-                <p class="text-[12px] text-inkSecondary leading-relaxed">
-                  QRIS siap ditampilkan di layar Kasir saat metode pembayaran <strong>QRIS</strong> dipilih.
-                </p>
-                <div class="flex flex-wrap items-center gap-2">
-                  <label for="input-qris-upload" class="ls-btn-secondary !min-h-[36px] text-[12px] px-3">
-                    <i data-lucide="image" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
-                    <span>Ganti QRIS</span>
-                    <input id="input-qris-upload" type="file" accept="image/*" class="sr-only" />
-                  </label>
-                  <button type="button" id="btn-delete-qris" class="ls-btn-danger !min-h-[36px] text-[12px] px-3">
-                    <i data-lucide="trash-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                    <span>Hapus QRIS</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          `
-          : `
             <div class="flex flex-wrap items-center gap-2.5">
-              <label for="input-qris-upload" class="ls-btn-secondary text-[13px]">
+              <button type="button" id="btn-qris-pro-gate" class="ls-btn-secondary text-[13px]">
                 <i data-lucide="qr-code" class="w-4 h-4 text-brand" aria-hidden="true"></i>
                 <span>Upload Foto QRIS Toko</span>
-                <input id="input-qris-upload" type="file" accept="image/*" class="sr-only" />
-              </label>
+              </button>
             </div>
           `
+          : storedQris
+            ? `
+              <div class="p-3.5 rounded-[12px] border border-borderDefault bg-subtle/40 flex flex-col sm:flex-row sm:items-center gap-3.5">
+                <div class="w-24 h-24 rounded-[10px] bg-white border border-borderDefault p-1.5 flex items-center justify-center shrink-0">
+                  <img src="${escapeHtml(storedQris)}" alt="Preview QRIS Toko" class="max-w-full max-h-full object-contain rounded-[6px]" />
+                </div>
+                <div class="flex-1 space-y-2">
+                  <p class="text-[12px] text-inkSecondary leading-relaxed">
+                    QRIS siap ditampilkan di layar Kasir saat metode pembayaran <strong>QRIS</strong> dipilih.
+                  </p>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <label for="input-qris-upload" class="ls-btn-secondary !min-h-[36px] text-[12px] px-3">
+                      <i data-lucide="image" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+                      <span>Ganti QRIS</span>
+                      <input id="input-qris-upload" type="file" accept="image/*" class="sr-only" />
+                    </label>
+                    <button type="button" id="btn-delete-qris" class="ls-btn-danger !min-h-[36px] text-[12px] px-3">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                      <span>Hapus QRIS</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `
+            : `
+              <div class="flex flex-wrap items-center gap-2.5">
+                <label for="input-qris-upload" class="ls-btn-secondary text-[13px]">
+                  <i data-lucide="qr-code" class="w-4 h-4 text-brand" aria-hidden="true"></i>
+                  <span>Upload Foto QRIS Toko</span>
+                  <input id="input-qris-upload" type="file" accept="image/*" class="sr-only" />
+                </label>
+              </div>
+            `
       }
     </div>
 
@@ -710,7 +723,13 @@ export async function renderSettingsModalContent(
     onClose();
   });
 
-  // QRIS Toko upload (client-side canvas resize/compress) & delete
+  // QRIS Toko Pro Gate (Lite Mode) + upload/delete (Pro Mode)
+  bodyEl.querySelector('#btn-qris-pro-gate')?.addEventListener('click', () => {
+    if (onOpenUpgrade) {
+      onOpenUpgrade('Pop-up QRIS Toko di layar Kasir POS tersedia di LabaSaji Pro.');
+    }
+  });
+
   const qrisInput = bodyEl.querySelector('#input-qris-upload');
   qrisInput?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
