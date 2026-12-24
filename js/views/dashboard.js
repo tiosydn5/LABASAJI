@@ -11,6 +11,13 @@ import { openMenuMatrixModal } from './menuMatrix.js';
 import { openMonthlyReportModal } from '../reports.js';
 import { openDailyClosingModal } from '../storeExtras.js';
 import { mountLivingKitchenHeader } from '../livingHeader.js';
+import {
+  animateNumber,
+  applyBentoStagger,
+  animateScaleBars,
+  initSlidingPillGroup,
+  triggerTargetCelebration,
+} from '../motionEngine.js';
 import { isPro } from '../license.js';
 import {
   isStandaloneMode,
@@ -329,7 +336,7 @@ function renderMenuPerformanceRows(menuPerformance) {
   `;
 }
 
-export async function renderDashboardView(container, { period, navigate, onDataChanged, onOpenUpgrade }) {
+export async function renderDashboardView(container, { period, navigate, onDataChanged, onPeriodChange, onOpenUpgrade }) {
   const [settings, ingredients, menus, transactions, expenses] = await Promise.all([
     getSettings(),
     getAll('ingredients'),
@@ -391,6 +398,17 @@ export async function renderDashboardView(container, { period, navigate, onDataC
     { key: 'shopeefood', label: 'ShopeeFood' },
   ];
 
+  const periodTabs = [
+    { key: 'today', label: 'Hari Ini' },
+    { key: 'week', label: 'Minggu Ini' },
+    { key: 'month', label: 'Bulan Ini' },
+  ];
+
+  const totalMenusForRadar = Math.max(1, menus.length);
+  const sehatPct = Math.round((d.sehatCount / totalMenusForRadar) * 100);
+  const waspadaPct = Math.round((d.waspadaCount / totalMenusForRadar) * 100);
+  const boncosPct = menus.length > 0 ? Math.max(0, 100 - sehatPct - waspadaPct) : 0;
+
   container.innerHTML = `
     <div class="space-y-4">
       ${
@@ -406,7 +424,7 @@ export async function renderDashboardView(container, { period, navigate, onDataC
                 </p>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" id="btn-dash-install-app" class="ls-btn-primary !min-h-[32px] text-[12px] px-3">
+                <button type="button" id="btn-dash-install-app" class="ls-btn-primary !min-h-[34px] text-[12px] px-3">
                   Pasang
                 </button>
                 <button type="button" id="btn-dash-dismiss-install" class="w-8 h-8 rounded-[8px] text-inkMuted hover:bg-surface hover:text-ink flex items-center justify-center" aria-label="Tutup banner pasang aplikasi" title="Tutup">
@@ -418,30 +436,55 @@ export async function renderDashboardView(container, { period, navigate, onDataC
           : ''
       }
 
-      <!-- Living Kitchen Header (Strictly Additive Interactive Scene) -->
-      <div id="living-kitchen-header-mount"></div>
+      <!-- Compact Header Bar: Title + Sliding Period Pill + Quick Actions -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 min-w-0">
+          <div class="min-w-0">
+            <h1 class="text-[20px] lg:text-[22px] font-semibold text-ink tracking-tight leading-tight">
+              Radar Anti-Boncos
+            </h1>
+            <p class="text-[12.5px] text-inkMuted mt-0.5 truncate">
+              ${escapeHtml(settings.businessName)} &bull; Periode ${escapeHtml(periodLabel)}
+            </p>
+          </div>
 
-      <!-- Page Header (Desktop concise context) -->
-      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
-        <div>
-          <h1 class="text-[20px] lg:text-[22px] font-semibold text-ink tracking-tight leading-tight">
-            Radar Anti-Boncos
-          </h1>
-          <p class="text-[13px] text-inkMuted mt-0.5">
-            Ringkasan profit, margin menu, dan stok dapur ${escapeHtml(settings.businessName)} (${escapeHtml(periodLabel)}).
-          </p>
+          <!-- Sliding Segmented Pill Period Filter -->
+          <div
+            id="dash-period-pills"
+            class="ls-sliding-pills self-start sm:self-auto shrink-0"
+            role="tablist"
+            aria-label="Filter Periode Dashboard"
+          >
+            <span class="ls-sliding-pill-thumb" aria-hidden="true"></span>
+            ${periodTabs
+              .map(
+                (pt) => `
+                  <button
+                    type="button"
+                    role="tab"
+                    data-dash-period="${pt.key}"
+                    aria-selected="${period === pt.key ? 'true' : 'false'}"
+                    class="ls-sliding-pill-btn ${period === pt.key ? 'is-active' : ''}"
+                  >
+                    ${pt.label}
+                  </button>
+                `
+              )
+              .join('')}
+          </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+
+        <div class="flex flex-wrap items-center gap-2 self-start lg:self-auto">
           ${
             d.unpaidKasbonCount > 0
-              ? `<button type="button" data-go-route="kasir" class="ls-pill ls-pill-waspada tabular-nums">${d.unpaidKasbonCount} Kasbon Belum Lunas</button>`
+              ? `<button type="button" data-go-route="kasir" class="ls-pill ls-pill-waspada tabular-nums !min-h-[36px] px-3">${d.unpaidKasbonCount} Kasbon Belum Lunas</button>`
               : ''
           }
-          <button type="button" id="btn-dash-daily-closing" class="ls-btn-secondary !min-h-[36px] text-[12px] px-3" title="Kirim ringkasan tutup toko hari ini ke WhatsApp">
+          <button type="button" id="btn-dash-daily-closing" class="ls-btn-secondary !min-h-[38px] text-[12px] px-3.5" title="Kirim ringkasan tutup toko hari ini ke WhatsApp">
             <i data-lucide="message-circle" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
             <span>Tutup Toko (WA)</span>
           </button>
-          <button type="button" id="btn-dash-monthly-report" class="ls-btn-secondary !min-h-[36px] text-[12px] px-3">
+          <button type="button" id="btn-dash-monthly-report" class="ls-btn-secondary !min-h-[38px] text-[12px] px-3.5">
             <i data-lucide="file-text" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
             <span>Rapor Bulanan (PDF)</span>
           </button>
@@ -462,7 +505,7 @@ export async function renderDashboardView(container, { period, navigate, onDataC
                   }
                 </span>
               </div>
-              <button type="button" id="btn-dash-backup-now" class="ls-btn-secondary !min-h-[34px] text-[12px] px-3 shrink-0 self-start sm:self-auto">
+              <button type="button" id="btn-dash-backup-now" class="ls-btn-secondary !min-h-[36px] text-[12px] px-3 shrink-0 self-start sm:self-auto">
                 <i data-lucide="share-2" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
                 <span>Backup Sekarang</span>
               </button>
@@ -473,94 +516,146 @@ export async function renderDashboardView(container, { period, navigate, onDataC
 
       ${isEmptyWorkspace ? renderEmptyDashboardBanner() : ''}
 
-      <!-- Bento Grid (12 Columns) -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
+      <!-- 12-Column Asymmetric Interactive Bento Grid -->
+      <div id="dash-bento-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
 
-        <!-- ROW 1: 3 KPI Cards (4 : 4 : 4) -->
-        <!-- Card 1: Profit Bersih -->
-        <article class="ls-card p-4 lg:p-5 lg:col-span-4 flex flex-col justify-between gap-4">
+        <!-- ROW 1 (HERO ROW): 8 col Living Kitchen Hero + 4 col Profit & Target Cuan -->
+        <div id="living-kitchen-header-mount" data-bento-tile class="lg:col-span-8"></div>
+
+        <!-- Profit Bersih & Target Cuan Tile (4 col) -->
+        <article id="dash-profit-target-tile" data-bento-tile class="ls-bento-tile relative p-5 lg:col-span-4 flex flex-col justify-between gap-4">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[12px] font-medium text-inkMuted">Estimasi Profit Bersih</span>
+            <span class="text-[12px] font-semibold uppercase tracking-wide text-inkMuted">Estimasi Profit Bersih</span>
             <span class="ls-pill ${d.avgMargin >= 35 ? 'ls-pill-sehat' : d.avgMargin >= 20 ? 'ls-pill-waspada' : 'ls-pill-neutral'} tabular-nums">
               Margin ${formatPercent(d.avgMargin)}
             </span>
           </div>
           <div>
-            <p class="text-[28px] lg:text-[30px] font-semibold text-ink tracking-tight leading-tight tabular-nums">
+            <p
+              data-odometer="${Math.round(d.totalNetProfit)}"
+              class="text-[28px] lg:text-[30px] font-bold text-ink tracking-tight leading-tight tabular-nums"
+            >
               ${formatRupiah(d.totalNetProfit)}
             </p>
-            <p class="text-[11px] text-inkMuted mt-1 leading-snug">
+            <p class="text-[11px] text-inkMuted mt-1 leading-snug tabular-nums">
               Omzet &minus; HPP &minus; Potongan Channel${d.periodExpenses > 0 ? ` &bull; Pengeluaran ${formatRupiah(d.periodExpenses)} (Riil ${formatRupiah(d.realNetProfit)})` : ''}
             </p>
             ${
               d.unpaidKasbonTotal > 0
-                ? `<p class="text-[11px] text-warn mt-1 tabular-nums leading-snug">Termasuk kasbon belum lunas ${formatRupiah(d.unpaidKasbonTotal)} (belum jadi uang tunai di laci).</p>`
+                ? `<p class="text-[11px] text-warn mt-1 tabular-nums leading-snug">Termasuk kasbon belum lunas ${formatRupiah(d.unpaidKasbonTotal)} (belum uang tunai di laci).</p>`
                 : ''
             }
-            <div class="mt-3">
-              <div class="w-full h-1.5 rounded-full bg-subtle overflow-hidden" role="progressbar" aria-valuenow="${d.targetProgress}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress Target Cuan">
-                <div class="h-full rounded-full bg-brand transition-all duration-300" style="width: ${d.targetProgress}%"></div>
-              </div>
-              <p class="text-[12px] text-inkMuted mt-1.5 tabular-nums">
-                <strong class="font-semibold text-inkSecondary">${d.targetProgress}%</strong> dari target ${formatRupiah(d.periodTarget)}
-              </p>
-            </div>
-          </div>
-        </article>
-
-        <!-- Card 2: Omzet & Channel -->
-        <article class="ls-card p-4 lg:p-5 lg:col-span-4 flex flex-col justify-between gap-4">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[12px] font-medium text-inkMuted">Total Omzet</span>
-            <span class="text-[12px] font-medium text-inkMuted tabular-nums">${d.periodTx.length} transaksi</span>
           </div>
           <div>
-            <p class="text-[28px] lg:text-[30px] font-semibold text-ink tracking-tight leading-tight tabular-nums">
-              ${formatRupiah(d.totalRevenue)}
-            </p>
-            <div class="mt-3">
-              <div class="w-full h-1.5 rounded-full bg-subtle overflow-hidden flex">
-                <div class="h-full bg-brand" style="width: ${d.offlineShare}%"></div>
-                <div class="h-full bg-info" style="width: ${d.ojolShare}%"></div>
-              </div>
-              <div class="flex items-center justify-between text-[12px] text-inkMuted mt-1.5 tabular-nums">
-                <span class="inline-flex items-center gap-1.5">
-                  <span class="w-2 h-2 rounded-full bg-brand" aria-hidden="true"></span>
-                  Offline ${d.offlineShare}%
-                </span>
-                <span class="inline-flex items-center gap-1.5">
-                  <span class="w-2 h-2 rounded-full bg-info" aria-hidden="true"></span>
-                  Ojol ${d.ojolShare}%
-                </span>
-              </div>
+            <div class="w-full h-2 rounded-full bg-subtle overflow-hidden" role="progressbar" aria-valuenow="${d.targetProgress}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress Target Cuan">
+              <div class="ls-bar-scale-fill rounded-full bg-brand" data-scale-bar="${(d.targetProgress / 100).toFixed(3)}"></div>
+            </div>
+            <div class="flex items-center justify-between text-[12px] text-inkMuted mt-1.5 tabular-nums">
+              <span><strong class="font-semibold text-ink">${d.targetProgress}%</strong> dari target</span>
+              <span class="font-medium text-inkSecondary">${formatRupiah(d.periodTarget)}</span>
             </div>
           </div>
         </article>
 
-        <!-- Card 3: Radar Margin -->
-        <article class="ls-card p-4 lg:p-5 lg:col-span-4 flex flex-col justify-between gap-4">
+        <!-- ROW 2 (METRICS BENTO ROW): 4 : 4 : 4 -->
+        <!-- Tile A: Total Omzet & Proporsi Channel -->
+        <article data-bento-tile class="ls-bento-tile p-5 lg:col-span-4 flex flex-col justify-between gap-4">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[12px] font-medium text-inkMuted">Kesehatan Menu</span>
-            <span class="text-[12px] font-medium text-inkMuted tabular-nums">${menus.length} menu aktif</span>
+            <span class="text-[12px] font-semibold uppercase tracking-wide text-inkMuted">Total Omzet</span>
+            <span class="ls-pill ls-pill-neutral tabular-nums">${d.periodTx.length} transaksi</span>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="ls-pill ls-pill-sehat tabular-nums">${d.sehatCount} Sehat</span>
-            <span class="ls-pill ls-pill-waspada tabular-nums">${d.waspadaCount} Waspada</span>
-            <span class="ls-pill ls-pill-boncos tabular-nums">${d.boncosCount} Boncos</span>
+          <div>
+            <p
+              data-odometer="${Math.round(d.totalRevenue)}"
+              class="text-[26px] lg:text-[28px] font-bold text-ink tracking-tight leading-tight tabular-nums"
+            >
+              ${formatRupiah(d.totalRevenue)}
+            </p>
+            <p class="text-[11.5px] text-inkMuted mt-1 tabular-nums">
+              Offline ${formatRupiah(d.offlineRevenue)} &bull; Ojol ${formatRupiah(d.ojolRevenue)}
+            </p>
           </div>
-          <div class="pt-1 flex items-center justify-between gap-2">
+          <div>
+            <div class="w-full h-2 rounded-full bg-subtle overflow-hidden flex">
+              <div class="h-full bg-brand" style="width: ${d.offlineShare}%"></div>
+              <div class="h-full bg-info" style="width: ${d.ojolShare}%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[12px] text-inkMuted mt-1.5 tabular-nums">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-brand" aria-hidden="true"></span>
+                Offline ${d.offlineShare}%
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-info" aria-hidden="true"></span>
+                Ojol ${d.ojolShare}%
+              </span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Tile B: Radar Kesehatan Menu -->
+        <article data-bento-tile class="ls-bento-tile p-5 lg:col-span-4 flex flex-col justify-between gap-4">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[12px] font-semibold uppercase tracking-wide text-inkMuted">Radar Kesehatan Menu</span>
+            <span class="text-[12px] font-medium text-inkMuted tabular-nums">${menus.length} menu</span>
+          </div>
+          <div class="space-y-3">
+            <div class="w-full h-2.5 rounded-full bg-subtle overflow-hidden flex gap-0.5">
+              ${sehatPct > 0 ? `<div class="h-full bg-brand" style="width: ${sehatPct}%" title="Sehat ${d.sehatCount}"></div>` : ''}
+              ${waspadaPct > 0 ? `<div class="h-full bg-warn" style="width: ${waspadaPct}%" title="Waspada ${d.waspadaCount}"></div>` : ''}
+              ${boncosPct > 0 ? `<div class="h-full bg-danger" style="width: ${boncosPct}%" title="Boncos ${d.boncosCount}"></div>` : ''}
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="ls-pill ls-pill-sehat tabular-nums">${d.sehatCount} Sehat &ge;35%</span>
+              <span class="ls-pill ls-pill-waspada tabular-nums">${d.waspadaCount} Waspada</span>
+              <span class="ls-pill ls-pill-boncos tabular-nums">${d.boncosCount} Boncos</span>
+            </div>
+          </div>
+          <div class="pt-1 flex items-center justify-between gap-2 border-t border-borderDefault">
             <span class="text-[11px] text-inkMuted">Evaluasi Offline &amp; Ojol</span>
             <button type="button" data-go-route="dapur" class="text-[12px] font-semibold text-brand hover:text-brandHover inline-flex items-center gap-1">
-              <span>Cek menu rawan boncos</span>
+              <span>Cek menu rawan</span>
               <i data-lucide="arrow-right" class="w-3.5 h-3.5" aria-hidden="true"></i>
             </button>
           </div>
         </article>
 
-        <!-- ROW 2: Split 7 : 5 -->
-        <!-- Left (7 col): Performa Menu & Margin -->
-        <section class="ls-card p-4 lg:p-5 lg:col-span-7 flex flex-col">
-          <div class="flex flex-col gap-3 pb-3 border-b border-borderDefault">
+        <!-- Tile C: Amplop Laba Otomatis -->
+        <article data-bento-tile class="ls-bento-tile p-5 lg:col-span-4 flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[12px] font-semibold uppercase tracking-wide text-inkMuted">Amplop Laba ${escapeHtml(periodLabel)}</span>
+            <span class="text-[12px] font-semibold text-brand tabular-nums">${formatRupiah(Math.max(0, d.totalNetProfit))}</span>
+          </div>
+
+          <div class="w-full h-2.5 rounded-full bg-subtle overflow-hidden flex gap-0.5">
+            ${d.envelopes
+              .map(
+                (env) => `<div class="h-full ${env.colorClass}" style="width: ${env.pct}%" title="${escapeHtml(env.label)} ${env.pct}%"></div>`
+              )
+              .join('')}
+          </div>
+
+          <div class="space-y-2">
+            ${d.envelopes
+              .map(
+                (env) => `
+                  <div class="flex items-center justify-between text-[12.5px]">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="w-2.5 h-2.5 rounded-full shrink-0 ${env.dotClass}" aria-hidden="true"></span>
+                      <span class="text-inkSecondary truncate">${escapeHtml(env.label)}</span>
+                      <span class="text-[11px] text-inkMuted tabular-nums">(${env.pct}%)</span>
+                    </div>
+                    <span data-odometer="${Math.round(env.amount)}" class="font-semibold text-ink tabular-nums shrink-0">${formatRupiah(env.amount)}</span>
+                  </div>
+                `
+              )
+              .join('')}
+          </div>
+        </article>
+
+        <!-- ROW 3 (OPERATIONAL BENTO ROW): 7 col Performa Menu + 5 col Stok & Aktivitas -->
+        <section data-bento-tile class="ls-bento-tile p-5 lg:col-span-7 flex flex-col">
+          <div class="flex flex-col gap-3 pb-3.5 border-b border-borderDefault">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h2 class="text-[15px] font-semibold text-ink">Performa Menu &amp; Margin</h2>
@@ -591,45 +686,12 @@ export async function renderDashboardView(container, { period, navigate, onDataC
           </div>
         </section>
 
-        <!-- Right (5 col): Stack of 2 Cards -->
-        <div class="lg:col-span-5 flex flex-col gap-3 lg:gap-4">
-          <!-- Card A: Amplop Laba -->
-          <section class="ls-card p-4 lg:p-5">
-            <div class="flex items-center justify-between gap-2 mb-3">
-              <h2 class="text-[15px] font-semibold text-ink">Amplop Laba ${escapeHtml(periodLabel)}</h2>
-              <span class="text-[12px] font-medium text-inkMuted tabular-nums">${formatRupiah(Math.max(0, d.totalNetProfit))}</span>
-            </div>
-
-            <div class="w-full h-2.5 rounded-full bg-subtle overflow-hidden flex gap-0.5 mb-4">
-              ${d.envelopes
-                .map(
-                  (env) => `<div class="h-full ${env.colorClass}" style="width: ${env.pct}%" title="${escapeHtml(env.label)} ${env.pct}%"></div>`
-                )
-                .join('')}
-            </div>
-
-            <div class="space-y-2.5">
-              ${d.envelopes
-                .map(
-                  (env) => `
-                    <div class="flex items-center justify-between text-[13px]">
-                      <div class="flex items-center gap-2 min-w-0">
-                        <span class="w-2.5 h-2.5 rounded-full shrink-0 ${env.dotClass}" aria-hidden="true"></span>
-                        <span class="text-inkSecondary truncate">${escapeHtml(env.label)}</span>
-                        <span class="text-[12px] text-inkMuted tabular-nums">(${env.pct}%)</span>
-                      </div>
-                      <span class="font-semibold text-ink tabular-nums shrink-0">${formatRupiah(env.amount)}</span>
-                    </div>
-                  `
-                )
-                .join('')}
-            </div>
-          </section>
-
-          <!-- Card B: Peringatan Dapur (Stok Kritis) -->
-          <section class="ls-card p-4 lg:p-5 flex-1 flex flex-col justify-between gap-4">
+        <!-- Right Operational Stack (5 col): Peringatan Dapur + Transaksi & Kasbon Terbaru -->
+        <div class="lg:col-span-5 flex flex-col gap-4">
+          <!-- Peringatan Dapur (Stok Kritis) -->
+          <section data-bento-tile class="ls-bento-tile p-5 flex flex-col justify-between gap-3.5">
             <div>
-              <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center justify-between gap-2 mb-2.5">
                 <h2 class="text-[15px] font-semibold text-ink">Peringatan Dapur</h2>
                 ${
                   d.lowStockAll.length > 0
@@ -640,16 +702,16 @@ export async function renderDashboardView(container, { period, navigate, onDataC
 
               ${
                 d.lowStockTop.length === 0
-                  ? `<p class="text-[13px] text-inkSecondary py-2">Semua stok bahan baku masih di atas batas minimum.</p>`
+                  ? `<p class="text-[13px] text-inkSecondary py-1.5">Semua stok bahan baku masih di atas batas minimum.</p>`
                   : `<div class="divide-y divide-borderDefault">
                       ${d.lowStockTop
                         .map((ing) => {
                           const isOut = Number(ing.stock) <= 0;
                           return `
-                            <div class="py-2.5 flex items-center justify-between gap-2">
+                            <div class="py-2 flex items-center justify-between gap-2">
                               <div class="min-w-0">
                                 <p class="text-[13px] font-medium text-ink truncate">${escapeHtml(ing.name)}</p>
-                                <p class="text-[12px] text-inkMuted tabular-nums">
+                                <p class="text-[11.5px] text-inkMuted tabular-nums">
                                   Sisa ${Number(ing.stock) || 0} ${escapeHtml(ing.usageUnit)} (min ${Number(ing.minStock) || 0})
                                 </p>
                               </div>
@@ -664,88 +726,77 @@ export async function renderDashboardView(container, { period, navigate, onDataC
               }
             </div>
 
-            <button type="button" data-go-route="belanja" class="ls-btn-secondary w-full text-[13px]">
+            <button type="button" data-go-route="belanja" class="ls-btn-secondary w-full !min-h-[38px] text-[12.5px]">
               <span>Buka Daftar Belanja</span>
               <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
             </button>
           </section>
-        </div>
 
-        <!-- ROW 3: Full Width (12 col) - Aktivitas Kasir & Kasbon -->
-        <section class="ls-card p-4 lg:p-5 lg:col-span-12">
-          <div class="flex items-center justify-between gap-3 pb-3 border-b border-borderDefault">
-            <div>
-              <h2 class="text-[15px] font-semibold text-ink">Transaksi &amp; Kasbon Terbaru</h2>
-              <p class="text-[12px] text-inkMuted mt-0.5">Menampilkan hingga 5 transaksi terakhir pada periode ${escapeHtml(periodLabel)}.</p>
+          <!-- Transaksi & Kasbon Terbaru -->
+          <section data-bento-tile class="ls-bento-tile p-5 flex-1 flex flex-col">
+            <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-borderDefault">
+              <div>
+                <h2 class="text-[15px] font-semibold text-ink">Transaksi &amp; Kasbon Terbaru</h2>
+                <p class="text-[11.5px] text-inkMuted">Periode ${escapeHtml(periodLabel)}</p>
+              </div>
+              <button type="button" data-go-route="kasir" class="ls-btn-ghost !px-2 text-[12px] shrink-0">
+                <span>Lihat Semua</span>
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              </button>
             </div>
-            <button type="button" data-go-route="kasir" class="ls-btn-ghost shrink-0">
-              <span>Lihat Semua</span>
-              <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
-            </button>
-          </div>
 
-          ${
-            d.recentTx.length === 0
-              ? `<div class="py-10 text-center">
-                  <p class="text-[14px] font-medium text-inkSecondary">Belum ada transaksi pada periode ${escapeHtml(periodLabel)}.</p>
-                  <p class="text-[12px] text-inkMuted mt-1">Catat penjualan di tab Kasir atau ubah filter periode di kanan atas.</p>
-                </div>`
-              : `<div class="divide-y divide-borderDefault mt-1">
-                  ${d.recentTx
-                    .map((tx) => {
-                      const itemSummary = (tx.items || [])
-                        .map((i) => `${i.qty}x ${i.name}`)
-                        .join(', ');
-                      const customerSuffix = !tx.isPaid && tx.customerName ? ` (${tx.customerName})` : '';
-                      return `
-                        <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div class="flex items-start sm:items-center gap-3 min-w-0">
-                            <span class="text-[12px] font-medium text-inkMuted tabular-nums shrink-0 pt-0.5 sm:pt-0 w-11">
-                              ${formatDate(tx.date, 'time')}
-                            </span>
+            ${
+              d.recentTx.length === 0
+                ? `<div class="py-6 text-center">
+                    <p class="text-[13px] font-medium text-inkSecondary">Belum ada transaksi (${escapeHtml(periodLabel)}).</p>
+                    <p class="text-[11.5px] text-inkMuted mt-1">Catat penjualan di tab Kasir atau ganti periode.</p>
+                  </div>`
+                : `<div class="divide-y divide-borderDefault mt-1">
+                    ${d.recentTx
+                      .slice(0, 4)
+                      .map((tx) => {
+                        const itemSummary = (tx.items || [])
+                          .map((i) => `${i.qty}x ${i.name}`)
+                          .join(', ');
+                        const customerSuffix = !tx.isPaid && tx.customerName ? ` (${tx.customerName})` : '';
+                        return `
+                          <div class="py-2.5 flex items-center justify-between gap-2.5">
                             <div class="min-w-0">
-                              <p class="text-[14px] font-medium text-ink truncate">
+                              <p class="text-[13px] font-medium text-ink truncate">
                                 ${escapeHtml(itemSummary)}${escapeHtml(customerSuffix)}
                               </p>
-                              <div class="flex flex-wrap items-center gap-2 mt-1">
-                                <span class="${getChannelBadgeClass(tx.channel)}">${escapeHtml(getChannelLabel(tx.channel))}</span>
-                                <span class="text-[12px] text-inkMuted">${escapeHtml(tx.paymentMethod || 'Tunai')}</span>
+                              <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-inkMuted tabular-nums">
+                                <span>${formatDate(tx.date, 'time')}</span>
+                                <span aria-hidden="true">&bull;</span>
+                                <span class="${getChannelBadgeClass(tx.channel)} !text-[10px] !py-0 !px-1.5">${escapeHtml(getChannelLabel(tx.channel))}</span>
+                                <span class="font-semibold text-ink">${formatRupiah(tx.totalRevenue)}</span>
                               </div>
-                            </div>
-                          </div>
-
-                          <div class="flex items-center justify-between sm:justify-end gap-3 pl-14 sm:pl-0 shrink-0">
-                            <div class="flex items-center gap-2.5">
-                              <span class="text-[14px] font-semibold text-ink tabular-nums">${formatRupiah(tx.totalRevenue)}</span>
-                              <span class="ls-pill ${tx.isPaid ? 'ls-pill-sehat' : 'ls-pill-waspada'}">
-                                ${tx.isPaid ? 'Lunas' : 'Kasbon'}
-                              </span>
                             </div>
                             <button
                               type="button"
                               data-wa-tx="${escapeHtml(tx.id)}"
-                              class="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-[10px] text-[12px] font-medium transition-colors ${
+                              class="inline-flex items-center gap-1 px-2.5 min-h-[34px] rounded-[10px] text-[11px] font-semibold shrink-0 transition-colors ${
                                 tx.isPaid
                                   ? 'bg-brandSoft text-brand hover:bg-[#D1FAE5]'
                                   : 'bg-warnSoft text-warn hover:bg-[#FEF3C7]'
                               }"
-                              title="${tx.isPaid ? 'Salin Nota WhatsApp' : 'Salin Pesan Tagih Kasbon WA'}"
+                              title="${tx.isPaid ? 'Buka Nota WhatsApp' : 'Tagih Kasbon via WA'}"
                             >
                               <i data-lucide="message-circle" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                              <span>${tx.isPaid ? 'Nota WA' : 'Tagih WA'}</span>
+                              <span>${tx.isPaid ? 'Nota' : 'Tagih'}</span>
                             </button>
                           </div>
-                        </div>
-                      `;
-                    })
-                    .join('')}
-                </div>`
-          }
-        </section>
+                        `;
+                      })
+                      .join('')}
+                  </div>`
+            }
+          </section>
+        </div>
 
-        <!-- ROW 4: Matriks Menu 2x2 ("Andalan vs Beban") -->
-        <section class="ls-card p-4 lg:p-5 lg:col-span-12">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-borderDefault">
+        <!-- ROW 4 (STRATEGY BENTO ROW): 12 col Matriks Menu 2x2 -->
+        <section data-bento-tile class="ls-bento-tile p-5 lg:col-span-12">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3.5 border-b border-borderDefault">
             <div>
               <h2 class="text-[15px] font-semibold text-ink">Matriks Menu 2x2: Andalan vs Beban</h2>
               <p class="text-[12px] text-inkMuted mt-0.5">
@@ -762,7 +813,7 @@ export async function renderDashboardView(container, { period, navigate, onDataC
             </button>
           </div>
 
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 lg:gap-3 mt-3">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-3.5">
             ${['andalan', 'harta', 'kuda', 'beban']
               .map((key) => {
                 const q = matrix.quadrants[key];
@@ -770,13 +821,13 @@ export async function renderDashboardView(container, { period, navigate, onDataC
                   <button
                     type="button"
                     data-open-matrix-card
-                    class="p-3.5 rounded-[12px] border border-borderDefault bg-surface hover:border-borderStrong text-left transition-colors flex flex-col justify-between gap-2"
+                    class="ls-bento-interactive p-4 text-left flex flex-col justify-between gap-2"
                   >
                     <div class="flex items-center justify-between gap-1.5 w-full">
-                      <span class="text-[13px] font-semibold text-ink">${escapeHtml(q.title)}</span>
+                      <span class="text-[13.5px] font-semibold text-ink">${escapeHtml(q.title)}</span>
                       <span class="${q.pillClass} tabular-nums">${q.items.length}</span>
                     </div>
-                    <p class="text-[11px] text-inkMuted leading-snug">${escapeHtml(q.subtitle)}</p>
+                    <p class="text-[11.5px] text-inkMuted leading-snug">${escapeHtml(q.subtitle)}</p>
                   </button>
                 `;
               })
@@ -790,11 +841,46 @@ export async function renderDashboardView(container, { period, navigate, onDataC
 
   refreshIcons();
 
-  // Mount Living Kitchen Header (strictly additive, read-only today metrics)
+  // Mount Living Kitchen Hero Tile (strictly additive, read-only today metrics)
   mountLivingKitchenHeader(container.querySelector('#living-kitchen-header-mount'), {
     settings,
     transactions,
     navigate,
+  });
+
+  // Global Motion Engine: Staggered Bento Entrance, Odometer Count-Up, ScaleX Bars, Sliding Pill & Celebration
+  const bentoGrid = container.querySelector('#dash-bento-grid');
+  applyBentoStagger(bentoGrid, { stepMs: 45 });
+  animateScaleBars(bentoGrid);
+
+  container.querySelectorAll('[data-odometer]').forEach((el) => {
+    const val = Number(el.dataset.odometer) || 0;
+    if (val !== 0) {
+      animateNumber(el, val, { duration: 550 });
+    }
+  });
+
+  if (d.targetProgress >= 100 && d.periodTarget > 0) {
+    triggerTargetCelebration(container.querySelector('#dash-profit-target-tile'));
+  }
+
+  // Sliding Period Pill interaction
+  const periodPillGroup = container.querySelector('#dash-period-pills');
+  const repositionPeriodThumb = initSlidingPillGroup(periodPillGroup);
+  periodPillGroup?.querySelectorAll('[data-dash-period]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextPeriod = btn.dataset.dashPeriod;
+      if (!nextPeriod || nextPeriod === period) return;
+      periodPillGroup.querySelectorAll('[data-dash-period]').forEach((b) => {
+        const active = b.dataset.dashPeriod === nextPeriod;
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+        b.classList.toggle('is-active', active);
+      });
+      repositionPeriodThumb();
+      if (typeof onPeriodChange === 'function') {
+        window.setTimeout(() => onPeriodChange(nextPeriod), 140);
+      }
+    });
   });
 
   // Smart Install Banner actions

@@ -6,6 +6,7 @@
  */
 
 import { escapeHtml, formatRupiah, isWithinPeriod, refreshIcons } from './utils.js';
+import { animateNumber } from './motionEngine.js';
 
 const COLLAPSED_STORAGE_KEY = 'labasaji_living_header_collapsed_v1';
 const MOOD_STORAGE_KEY = 'labasaji_living_header_mood_v1';
@@ -416,6 +417,8 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
   const metrics = computeTodayKitchenMetrics(settings, transactions);
   const bizName = settings?.businessName || 'Usaha Kuliner Anda';
 
+  let hasAnimatedInitial = false;
+
   function render() {
     const collapsed = isCollapsed();
     const moodPref = getSelectedMoodPref();
@@ -424,8 +427,8 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
 
     if (collapsed) {
       mountEl.innerHTML = `
-        <section class="ls-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 bg-surface" aria-label="Ringkasan Dapur Hari Ini">
-          <div class="flex flex-wrap items-center gap-2.5 min-w-0 text-[12.5px]">
+        <section class="ls-bento-tile h-full px-5 py-4 flex flex-wrap items-center justify-between gap-3 bg-surface" aria-label="Ringkasan Dapur Hari Ini">
+          <div class="flex flex-wrap items-center gap-2.5 min-w-0 text-[13px]">
             <span class="font-semibold text-ink truncate">${escapeHtml(bizName)}</span>
             <span class="text-inkMuted" aria-hidden="true">&bull;</span>
             <span class="text-inkSecondary tabular-nums">
@@ -436,7 +439,7 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
           <button
             type="button"
             id="btn-living-expand"
-            class="ls-btn-secondary !min-h-[32px] px-3 text-[12px] shrink-0"
+            class="ls-btn-secondary !min-h-[36px] px-3.5 text-[12px] shrink-0"
           >
             <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
             <span>Tampilkan Dapur</span>
@@ -461,21 +464,21 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
     ];
 
     mountEl.innerHTML = `
-      <section class="ls-card p-4 lg:p-5 bg-surface relative overflow-hidden" aria-label="Living Kitchen Header">
+      <section class="ls-bento-tile h-full p-5 bg-surface relative overflow-hidden flex flex-col justify-center" aria-label="Living Kitchen Header">
         <!-- Top-Right Collapse Button -->
         <button
           type="button"
           id="btn-living-collapse"
-          class="absolute top-3 right-3 z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] border border-borderDefault bg-surface/95 text-[11px] font-medium text-inkMuted hover:text-ink hover:bg-subtle transition-colors"
+          class="absolute top-3.5 right-3.5 z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-[10px] border border-borderDefault bg-surface/95 text-[11px] font-medium text-inkMuted hover:text-ink hover:bg-subtle transition-colors"
           title="Lipat tampilan dapur"
         >
           <span>Lipat</span>
           <i data-lucide="chevron-up" class="w-3.5 h-3.5" aria-hidden="true"></i>
         </button>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
           <!-- Left Side: Live Today Business Summary -->
-          <div class="lg:col-span-5 space-y-2.5 pr-16 lg:pr-2">
+          <div class="md:col-span-5 space-y-2.5 pr-14 md:pr-1">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-[12px] font-medium text-inkMuted">${escapeHtml(theme.greeting)},</span>
               <span class="${metrics.statusPillClass}">${escapeHtml(metrics.statusLabel)}</span>
@@ -487,8 +490,8 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
 
             <div class="pt-0.5">
               <p class="text-[11px] font-medium text-inkMuted uppercase tracking-wide">Omzet Hari Ini</p>
-              <div class="flex flex-wrap items-baseline gap-2.5 mt-0.5 tabular-nums">
-                <span class="text-[26px] lg:text-[28px] font-bold text-ink tracking-tight leading-none">
+              <div class="flex flex-wrap items-baseline gap-2 mt-0.5 tabular-nums">
+                <span id="living-omzet-value" class="text-[24px] lg:text-[26px] font-bold text-ink tracking-tight leading-none">
                   ${formatRupiah(metrics.todayRevenue)}
                 </span>
                 <span class="text-[12px] font-medium text-inkSecondary">
@@ -498,12 +501,12 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
             </div>
 
             <p class="text-[11.5px] text-inkMuted tabular-nums">
-              Target cuan harian: <strong class="text-brand font-semibold">${metrics.targetProgress}%</strong> dari ${formatRupiah(metrics.dailyTarget)}
+              Target harian: <strong class="text-brand font-semibold">${metrics.targetProgress}%</strong> dari ${formatRupiah(metrics.dailyTarget)}
             </p>
           </div>
 
           <!-- Right Side: Clean Vector Kitchen Viewport -->
-          <div class="lg:col-span-7 relative rounded-[14px] border border-borderDefault overflow-hidden h-[156px] sm:h-[172px] lg:h-[176px]">
+          <div class="md:col-span-7 relative rounded-[14px] border border-borderDefault overflow-hidden h-[156px] sm:h-[172px]">
             ${buildKitchenSceneSvg({
               theme,
               txCount: metrics.txCount,
@@ -544,6 +547,14 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
     `;
 
     refreshIcons();
+
+    if (!hasAnimatedInitial) {
+      hasAnimatedInitial = true;
+      const omzetEl = mountEl.querySelector('#living-omzet-value');
+      if (omzetEl && metrics.todayRevenue > 0) {
+        animateNumber(omzetEl, metrics.todayRevenue, { duration: 550 });
+      }
+    }
 
     mountEl.querySelector('#btn-living-collapse')?.addEventListener('click', () => {
       setCollapsed(true);

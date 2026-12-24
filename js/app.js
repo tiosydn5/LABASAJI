@@ -21,6 +21,7 @@ import {
 import { isPro, silentVerifyIfNeeded } from './license.js';
 import { initPwaInstall } from './pwaInstall.js';
 import { openUpgradeModal, openClaimLicenseModal } from './views/upgradeModal.js';
+import { triggerViewEnterTransition } from './motionEngine.js';
 import { escapeHtml, refreshIcons, showToast } from './utils.js';
 
 const appState = {
@@ -276,6 +277,15 @@ async function handleToggleCashierLock(enable) {
   }
 }
 
+async function handlePeriodChange(nextPeriod) {
+  if (!['today', 'week', 'month'].includes(nextPeriod) || nextPeriod === appState.period) return;
+  appState.period = nextPeriod;
+  document.querySelectorAll('[data-period-select]').forEach((s) => {
+    s.value = appState.period;
+  });
+  await renderCurrentView();
+}
+
 async function renderCurrentView() {
   const viewEl = document.getElementById('app-view');
   if (!viewEl) return;
@@ -291,11 +301,14 @@ async function renderCurrentView() {
   }
 
   try {
+    triggerViewEnterTransition(viewEl);
+
     if (appState.route === 'dashboard') {
       await renderDashboardView(viewEl, {
         period: appState.period,
         navigate: (r) => router.navigate(r),
         onDataChanged: handleDataChanged,
+        onPeriodChange: handlePeriodChange,
         onOpenUpgrade: handleOpenUpgrade,
       });
     } else if (appState.route === 'dapur') {

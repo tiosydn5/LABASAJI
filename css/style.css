@@ -29,17 +29,23 @@
 }
 
 :root {
-  /* Surface & Neutrals */
-  --bg-canvas: #F7F5F0;
+  /* Surface & Neutrals (Interactive Bento Tokens) */
+  --bg-canvas: #F4F6F5;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #F3F1EC;
-  --border-default: #E7E5E0;
-  --border-strong: #D6D3CD;
+  --surface-bento: #FFFFFF;
+  --surface-muted: #F8FAF9;
+  --bg-subtle: #F1F4F2;
+  --border-default: rgba(15, 23, 42, 0.08);
+  --border-bento: rgba(15, 23, 42, 0.08);
+  --border-bento-hover: rgba(4, 120, 87, 0.26);
+  --border-strong: rgba(15, 23, 42, 0.16);
+  --radius-bento: 22px;
+  --radius-bento-inner: 14px;
 
-  /* Typography Colors */
+  /* Typography Colors (WCAG AA >= 4.5:1) */
   --text-primary: #18181B;
-  --text-secondary: #52525B;
-  --text-muted: #71717A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
 
   /* Brand & Semantic Status */
   --brand-primary: #047857;
@@ -76,12 +82,17 @@ body {
   overflow-x: hidden;
 }
 
+/* Ensure Tailwind bg-canvas utility always honors updated token */
+.bg-canvas {
+  background-color: var(--bg-canvas) !important;
+}
+
 /* Subtle architectural grid background for Welcome / Onboarding state */
 body.ls-onboarding-mode {
   background-color: var(--bg-canvas);
   background-image:
-    linear-gradient(to right, rgba(24, 24, 27, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(24, 24, 27, 0.035) 1px, transparent 1px);
+    linear-gradient(to right, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
   background-size: 32px 32px;
 }
 
@@ -113,25 +124,63 @@ input:disabled {
   outline-offset: 2px;
 }
 
-/* Flat & crisp Bento Card */
+/* Crisp Bento Tile & Tactile Card */
 .ls-card {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-radius: 16px;
+  background-color: var(--surface-bento);
+  border: 1px solid var(--border-bento);
+  border-radius: 18px;
+}
+
+.ls-bento-tile {
+  background-color: var(--surface-bento);
+  border: 1px solid var(--border-bento);
+  border-radius: var(--radius-bento);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 200ms ease;
+}
+
+@media (hover: hover) {
+  .ls-bento-tile:hover {
+    border-color: var(--border-bento-hover);
+    box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.08);
+  }
+}
+
+.ls-bento-interactive {
+  background-color: var(--surface-bento);
+  border: 1px solid var(--border-bento);
+  border-radius: var(--radius-bento-inner);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, background-color 160ms ease;
+}
+
+@media (hover: hover) {
+  .ls-bento-interactive:hover {
+    transform: translateY(-1.5px);
+    border-color: var(--border-bento-hover);
+    background-color: var(--surface-muted);
+  }
+}
+
+.ls-bento-interactive:active {
+  transform: scale(0.985);
 }
 
 .ls-card-interactive {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-radius: 16px;
-  transition: border-color 150ms ease, background-color 150ms ease;
+  background-color: var(--surface-bento);
+  border: 1px solid var(--border-bento);
+  border-radius: 18px;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms ease, background-color 150ms ease;
 }
 
 .ls-card-interactive:hover {
   border-color: var(--border-strong);
 }
 
-/* Buttons */
+.ls-card-interactive:active {
+  transform: scale(0.985);
+}
+
+/* Buttons (Tactile Press Physics, >= 44px mobile touch target) */
 .ls-btn-primary {
   display: inline-flex;
   align-items: center;
@@ -139,13 +188,13 @@ input:disabled {
   gap: 8px;
   min-height: 44px;
   padding: 0 16px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid transparent;
   background-color: var(--brand-primary);
   color: #FFFFFF;
   font-size: 14px;
   font-weight: 500;
-  transition: background-color 150ms ease, transform 120ms ease;
+  transition: background-color 150ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ls-btn-primary:hover:not(:disabled) {
@@ -153,7 +202,7 @@ input:disabled {
 }
 
 .ls-btn-primary:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: scale(0.985);
 }
 
 .ls-btn-secondary {
@@ -163,18 +212,22 @@ input:disabled {
   gap: 8px;
   min-height: 44px;
   padding: 0 16px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid var(--border-default);
-  background-color: var(--bg-surface);
+  background-color: var(--surface-bento);
   color: var(--text-primary);
   font-size: 14px;
   font-weight: 500;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ls-btn-secondary:hover:not(:disabled) {
-  background-color: var(--bg-subtle);
+  background-color: var(--surface-muted);
   border-color: var(--border-strong);
+}
+
+.ls-btn-secondary:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
 .ls-btn-danger {
@@ -393,18 +446,162 @@ input:disabled {
   animation: toastIn 180ms ease-out forwards;
 }
 
-/* Subtle view transition */
-@keyframes viewFade {
+/* Native-like tab view entrance (220ms fade + 8px slide, GPU only) */
+@keyframes viewFadeSlide {
   from {
     opacity: 0;
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
+    transform: translateY(0);
   }
 }
 
 .ls-view-enter {
-  animation: viewFade 160ms ease-out;
+  animation: viewFadeSlide 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Native-like modal entrance (220ms fade + subtle scale) */
+@keyframes lsModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+[role="dialog"].flex > div {
+  animation: lsModalIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Choreographed Staggered Bento Entrance (45ms step, GPU transform + opacity only) */
+@keyframes lsBentoIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ls-bento-stagger {
+  opacity: 0;
+  animation: lsBentoIn 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: var(--bento-delay, 0ms);
+}
+
+/* GPU-composited scaleX progress bar fill (no width animation) */
+.ls-bar-scale-fill {
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 550ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+/* Sliding Segmented Pill Indicator (transform: translate3d GPU slide) */
+.ls-sliding-pills {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 9999px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-bento);
+}
+
+.ls-sliding-pill-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: 9999px;
+  background-color: var(--surface-bento);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.ls-sliding-pill-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 180ms ease;
+}
+
+.ls-sliding-pill-btn:hover {
+  color: var(--text-primary);
+}
+
+.ls-sliding-pill-btn.is-active,
+.ls-sliding-pill-btn[aria-selected="true"] {
+  color: var(--brand-primary);
+  font-weight: 600;
+}
+
+/* Target Tembus (>= 100%) Micro-Celebration */
+@keyframes lsTargetPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(4, 120, 87, 0.28);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(4, 120, 87, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(4, 120, 87, 0);
+  }
+}
+
+.ls-target-pulse {
+  animation: lsTargetPulse 850ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ls-celebration-layer {
+  position: absolute;
+  top: 22px;
+  right: 28px;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+
+@keyframes lsConfettiBurst {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--tx, 0px), var(--ty, -30px), 0) scale(0.4);
+  }
+}
+
+.ls-confetti-dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 9999px;
+  animation: lsConfettiBurst 820ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* Living Kitchen Header — gentle steam rise & interactive SVG hotspots */
