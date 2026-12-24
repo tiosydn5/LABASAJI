@@ -149,7 +149,7 @@ export function openQrisPopupModal({ businessName = 'Usaha Kuliner', totalAmount
   };
 
   modal.innerHTML = `
-    <div class="w-[95vw] sm:w-full max-w-md max-h-[92vh] rounded-[18px] bg-white border border-borderDefault flex flex-col overflow-hidden">
+    <div class="ls-sheet-slide-up w-[95vw] sm:w-full max-w-md max-h-[92vh] rounded-[22px] bg-white border border-borderDefault flex flex-col overflow-hidden">
       <div class="px-5 py-4 border-b border-borderDefault flex items-center justify-between gap-3 bg-white shrink-0">
         <div class="min-w-0">
           <p class="text-[11px] font-semibold uppercase tracking-wide text-brand">Scan QRIS Pembayaran</p>

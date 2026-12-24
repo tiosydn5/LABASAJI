@@ -166,8 +166,8 @@ function showImpactAlertModal(result, { onAfterAction }) {
   const modal = openModal(
     'impact-alert-modal',
     `
-      <div class="ls-card w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
-        <div class="px-5 py-4 border-b border-borderDefault flex items-start justify-between gap-3 ${isIncrease ? 'bg-dangerSoft/60' : 'bg-brandSoft/60'}">
+      <div class="ls-bento-tile ls-alert-slide-down w-[95vw] sm:w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="px-5 py-4 border-b border-borderDefault flex items-start justify-between gap-3 ${isIncrease ? 'bg-dangerSoft/70' : 'bg-brandSoft/70'}">
           <div class="flex items-start gap-3">
             <span class="w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0 ${isIncrease ? 'bg-dangerSoft text-danger border border-[#FECDD3]' : 'bg-brandSoft text-brand border border-[#A7F3D0]'}">
               <i data-lucide="${isIncrease ? 'alert-triangle' : 'trending-down'}" class="w-5 h-5" aria-hidden="true"></i>

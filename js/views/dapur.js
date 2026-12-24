@@ -7,6 +7,7 @@ import { getAll } from '../db.js';
 import { renderBahanTab } from './dapurBahan.js';
 import { renderSubResepTab } from './dapurSubResep.js';
 import { renderMenuTab } from './dapurMenu.js';
+import { initSlidingPillGroup, applyBentoStagger } from '../motionEngine.js';
 import { refreshIcons } from '../utils.js';
 
 let activeSubTab = 'bahan';
@@ -32,7 +33,7 @@ export async function renderDapurView(container, { onDataChanged, onOpenUpgrade 
 
   container.innerHTML = `
     <div class="space-y-4">
-      <!-- Page Header + Sub-Navigation -->
+      <!-- Page Header + Sliding Pill Sub-Navigation -->
       <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <div>
           <h1 class="text-[20px] lg:text-[22px] font-semibold text-ink tracking-tight leading-tight">
@@ -43,7 +44,8 @@ export async function renderDapurView(container, { onDataChanged, onOpenUpgrade 
           </p>
         </div>
 
-        <div class="ls-segmented self-start lg:self-auto overflow-x-auto max-w-full" role="tablist" aria-label="Sub-menu Dapur dan HPP">
+        <div id="dapur-subtab-pills" class="ls-sliding-pills self-start lg:self-auto overflow-x-auto max-w-full" role="tablist" aria-label="Sub-menu Dapur dan HPP">
+          <span class="ls-sliding-pill-thumb" aria-hidden="true"></span>
           ${tabs
             .map(
               (t) => `
@@ -52,10 +54,10 @@ export async function renderDapurView(container, { onDataChanged, onOpenUpgrade 
                   role="tab"
                   data-dapur-tab="${t.id}"
                   aria-selected="${activeSubTab === t.id ? 'true' : 'false'}"
-                  class="ls-segmented-btn ${activeSubTab === t.id ? 'is-active' : ''}"
+                  class="ls-sliding-pill-btn gap-1.5 ${activeSubTab === t.id ? 'is-active' : ''}"
                 >
                   <span>${t.label}</span>
-                  <span class="px-1.5 py-0.5 rounded-full text-[11px] tabular-nums ${
+                  <span class="px-1.5 py-0.5 rounded-full text-[10.5px] tabular-nums ${
                     activeSubTab === t.id ? 'bg-brandSoft text-brand' : 'bg-surface/80 text-inkMuted'
                   }">${t.count}</span>
                 </button>
@@ -72,6 +74,8 @@ export async function renderDapurView(container, { onDataChanged, onOpenUpgrade 
 
   refreshIcons();
 
+  const pillGroup = container.querySelector('#dapur-subtab-pills');
+  const repositionThumb = initSlidingPillGroup(pillGroup);
   const subContentEl = container.querySelector('#dapur-subtab-content');
 
   const handleMutated = async () => {
@@ -87,7 +91,13 @@ export async function renderDapurView(container, { onDataChanged, onOpenUpgrade 
     btn.addEventListener('click', () => {
       const next = btn.dataset.dapurTab;
       if (next && next !== activeSubTab) {
-        handleSwitchSubTab(next);
+        container.querySelectorAll('[data-dapur-tab]').forEach((b) => {
+          const active = b.dataset.dapurTab === next;
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+          b.classList.toggle('is-active', active);
+        });
+        repositionThumb();
+        window.setTimeout(() => handleSwitchSubTab(next), 130);
       }
     });
   });
@@ -107,4 +117,6 @@ export async function renderDapurView(container, { onDataChanged, onOpenUpgrade 
       onOpenUpgrade,
     });
   }
+
+  applyBentoStagger(subContentEl, { selector: '.ls-bento-tile, .ls-card', stepMs: 40 });
 }

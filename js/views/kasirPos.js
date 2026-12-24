@@ -30,6 +30,11 @@ import {
   showToast,
   refreshIcons,
 } from '../utils.js';
+import {
+  applyBentoStagger,
+  buildAnimatedCheckSvg,
+  initSlidingPillGroup,
+} from '../motionEngine.js';
 
 const CHANNEL_ORDER = ['offline', 'gofood', 'grabfood', 'shopeefood'];
 
@@ -43,6 +48,8 @@ const posState = {
   customerName: '',
   customerPhone: '',
   mobileCartOpen: false,
+  lastAddedMenuId: null,
+  shouldBumpCart: false,
 };
 
 function openPosModal(modalId, contentHtml) {
@@ -137,11 +144,15 @@ export function showNotaModal(tx, settings, { title = 'Transaksi Berhasil Disimp
   const modal = openPosModal(
     'pos-nota-modal',
     `
-      <div class="ls-card w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="ls-bento-tile ls-sheet-slide-up w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
         <div class="px-5 py-4 border-b border-borderDefault flex items-center justify-between gap-3 ${isKasbon ? 'bg-warnSoft/60' : 'bg-brandSoft/60'}">
           <div class="flex items-center gap-2.5">
-            <span class="w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0 ${isKasbon ? 'bg-warnSoft text-warn border border-[#FDE68A]' : 'bg-brandSoft text-brand border border-[#A7F3D0]'}">
-              <i data-lucide="${isKasbon ? 'clock' : 'check-circle-2'}" class="w-5 h-5" aria-hidden="true"></i>
+            <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${isKasbon ? 'bg-warnSoft text-warn border border-[#FDE68A]' : 'bg-brand text-white'}">
+              ${
+                isKasbon
+                  ? '<i data-lucide="clock" class="w-5 h-5" aria-hidden="true"></i>'
+                  : buildAnimatedCheckSvg({ size: 22, strokeWidth: 2.6, color: 'currentColor' })
+              }
             </span>
             <div>
               <h2 class="text-[15px] font-semibold text-ink">${escapeHtml(title)}</h2>
@@ -454,7 +465,7 @@ function renderCartPanelHtml(resolvedCart, financials, settings, { prefix = 'des
 /**
  * Render Sub-Tab 1: Kasir POS inside container.
  */
-export async function renderKasirPosTab(container, { period, navigate, onMutated, isLocked = false }) {
+export async function renderKasirPosTab(container, { period, navigate, onMutated, isLocked = false, isQuickRerender = false }) {
   const [settings, menus, transactions] = await Promise.all([
     getSettings(),
     getAll('menus'),
@@ -483,18 +494,23 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
     .slice(0, 10);
 
   const cartQtyMap = new Map(resolvedCart.map((c) => [c.menuId, c.qty]));
+  const popMenuId = posState.lastAddedMenuId;
+  const bumpCart = posState.shouldBumpCart;
+  posState.lastAddedMenuId = null;
+  posState.shouldBumpCart = false;
 
   container.innerHTML = `
     <div class="space-y-4 ${totalQty > 0 ? 'pb-20 lg:pb-0' : ''}">
       <!-- Channel Selector Bar -->
-      <div class="ls-card p-3.5 lg:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="ls-bento-tile p-3.5 lg:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <p class="text-[12px] font-semibold text-inkMuted uppercase tracking-wide">Channel Transaksi Aktif</p>
           <p class="text-[12px] text-inkSecondary mt-0.5">
             ${isLocked ? 'Harga menu otomatis menyesuaikan channel terpilih.' : 'Harga menu &amp; potongan komisi otomatis menyesuaikan channel terpilih.'}
           </p>
         </div>
-        <div class="ls-segmented overflow-x-auto max-w-full shrink-0" role="tablist" aria-label="Pilih Channel Transaksi">
+        <div id="pos-channel-pills" class="ls-sliding-pills overflow-x-auto max-w-full shrink-0" role="tablist" aria-label="Pilih Channel Transaksi">
+          <span class="ls-sliding-pill-indicator" aria-hidden="true"></span>
           ${CHANNEL_ORDER.map(
             (key) => `
               <button
@@ -502,7 +518,7 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
                 role="tab"
                 data-pos-channel="${key}"
                 aria-selected="${posState.channel === key ? 'true' : 'false'}"
-                class="ls-segmented-btn text-[12px] px-3 py-1.5 ${posState.channel === key ? 'is-active' : ''}"
+                class="ls-sliding-pill-btn text-[12px] px-3 py-2 min-h-[38px] ${posState.channel === key ? 'is-active' : ''}"
               >
                 ${escapeHtml(getChannelLabel(key))}
               </button>
@@ -514,7 +530,7 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
       ${
         menus.length === 0
           ? `
-            <div class="ls-card p-8 text-center">
+            <div class="ls-bento-tile p-8 text-center">
               <p class="text-[15px] font-semibold text-ink">Belum ada menu untuk dijual</p>
               <p class="text-[13px] text-inkSecondary mt-1 max-w-md mx-auto">
                 Tambahkan resep menu di tab Dapur &amp; HPP terlebih dahulu agar Kasir Mini bisa menghitung profit dan memotong stok otomatis.
@@ -535,7 +551,7 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
                       type="search"
                       value="${escapeHtml(posState.search)}"
                       placeholder="Cari menu cepat..."
-                      class="ls-input pl-9"
+                      class="ls-input !pl-9"
                       aria-label="Cari menu"
                     />
                   </div>
@@ -549,7 +565,7 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
 
                 ${
                   filteredMenus.length === 0
-                    ? `<div class="ls-card p-8 text-center text-[13px] text-inkSecondary">Tidak ada menu yang cocok dengan pencarian Anda.</div>`
+                    ? `<div class="ls-bento-tile p-8 text-center text-[13px] text-inkSecondary">Tidak ada menu yang cocok dengan pencarian Anda.</div>`
                     : `
                       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         ${filteredMenus
@@ -558,12 +574,13 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
                             const metrics = calculateMenuMargin(menu, posState.channel, settings);
                             const badge = getMarginBadgeMeta(metrics.status);
                             const inCartQty = cartQtyMap.get(menu.id) || 0;
+                            const shouldPop = popMenuId === menu.id;
 
                             return `
                               <button
                                 type="button"
                                 data-pos-add="${escapeHtml(menu.id)}"
-                                class="ls-card-interactive p-4 text-left flex flex-col justify-between gap-3 ${
+                                class="ls-pos-tile p-4 text-left flex flex-col justify-between gap-3 rounded-2xl min-h-[112px] ${
                                   inCartQty > 0 ? '!border-brand bg-brandSoft/25' : ''
                                 }"
                               >
@@ -574,8 +591,8 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
                                   </div>
                                   ${
                                     inCartQty > 0
-                                      ? `<span class="w-6 h-6 rounded-full bg-brand text-white text-[12px] font-semibold flex items-center justify-center shrink-0 tabular-nums">${inCartQty}</span>`
-                                      : `<span class="w-7 h-7 rounded-[8px] bg-subtle text-brand flex items-center justify-center shrink-0"><i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i></span>`
+                                      ? `<span class="w-7 h-7 rounded-full bg-brand text-white text-[12px] font-semibold flex items-center justify-center shrink-0 tabular-nums ${shouldPop ? 'ls-badge-pop' : ''}">${inCartQty}</span>`
+                                      : `<span class="w-8 h-8 rounded-[10px] bg-subtle text-brand flex items-center justify-center shrink-0"><i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i></span>`
                                   }
                                 </div>
 
@@ -594,13 +611,13 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
 
               <!-- Right (5 cols): Desktop Sticky Cart & Payment -->
               <aside class="hidden lg:block lg:col-span-5 sticky top-20">
-                <div class="ls-card p-5 space-y-4">
+                <div class="ls-bento-tile p-5 space-y-4">
                   <div class="flex items-center justify-between gap-2 pb-3 border-b border-borderDefault">
                     <div>
                       <h2 class="text-[15px] font-semibold text-ink">Keranjang Pesanan</h2>
                       <p class="text-[11px] text-inkMuted">Channel: <strong class="text-inkSecondary">${escapeHtml(getChannelLabel(posState.channel))}</strong></p>
                     </div>
-                    <span class="ls-pill ls-pill-neutral tabular-nums">${totalQty} item</span>
+                    <span class="ls-pill ls-pill-neutral tabular-nums ${bumpCart ? 'ls-badge-pop' : ''}">${totalQty} item</span>
                   </div>
                   <div id="desktop-cart-panel">
                     ${renderCartPanelHtml(resolvedCart, financials, settings, { prefix: 'desk', isLocked })}
@@ -612,7 +629,7 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
       }
 
       <!-- Riwayat Transaksi Periode Aktif -->
-      <section class="ls-card p-4 lg:p-5">
+      <section class="ls-bento-tile p-4 lg:p-5">
         <div class="flex items-center justify-between gap-2 pb-3 border-b border-borderDefault">
           <div>
             <h2 class="text-[15px] font-semibold text-ink">Riwayat Transaksi (${escapeHtml(getPeriodLabel(period))})</h2>
@@ -678,10 +695,10 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
             <button
               type="button"
               id="btn-open-mobile-cart"
-              class="w-full px-4 py-3 rounded-[14px] bg-brand text-white flex items-center justify-between gap-3 border border-brandHover"
+              class="w-full min-h-[52px] px-4 py-3 rounded-2xl bg-brand text-white flex items-center justify-between gap-3 border border-brandHover ${bumpCart ? 'ls-cart-bump' : ''}"
             >
               <div class="flex items-center gap-2.5">
-                <span class="w-7 h-7 rounded-full bg-white/20 text-[12px] font-semibold flex items-center justify-center tabular-nums">${totalQty}</span>
+                <span class="w-7 h-7 rounded-full bg-white/20 text-[12px] font-semibold flex items-center justify-center tabular-nums ${bumpCart ? 'ls-badge-pop' : ''}">${totalQty}</span>
                 <div class="text-left">
                   <p class="text-[13px] font-semibold leading-tight">Lihat Keranjang</p>
                   <p class="text-[11px] text-white/85 leading-tight">${escapeHtml(getChannelLabel(posState.channel))} &bull; ${escapeHtml(posState.paymentMethod)}</p>
@@ -696,8 +713,12 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
   `;
 
   refreshIcons();
+  initSlidingPillGroup(container.querySelector('#pos-channel-pills'));
+  if (!isQuickRerender) {
+    applyBentoStagger(container, { selector: '.ls-bento-tile', stepMs: 40 });
+  }
 
-  const rerender = () => renderKasirPosTab(container, { period, navigate, onMutated, isLocked });
+  const rerender = () => renderKasirPosTab(container, { period, navigate, onMutated, isLocked, isQuickRerender: true });
 
   // Bind cart interactions inside a root element (used for both Desktop panel & Mobile drawer)
   function bindCartControls(rootEl, { isMobileDrawer = false } = {}) {
@@ -708,6 +729,8 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
         const id = btn.dataset.cartInc;
         const found = posState.cart.find((c) => c.menuId === id);
         if (found) found.qty += 1;
+        posState.lastAddedMenuId = id;
+        posState.shouldBumpCart = true;
         if (isMobileDrawer) {
           renderMobileDrawer();
         }
@@ -853,13 +876,13 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
     const modal = openPosModal(
       'pos-mobile-cart-modal',
       `
-        <div class="ls-card w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden">
+        <div class="ls-bento-tile ls-sheet-slide-up w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden">
           <div class="px-5 py-3.5 border-b border-borderDefault flex items-center justify-between gap-2">
             <div>
               <h2 class="text-[15px] font-semibold text-ink">Keranjang &amp; Pembayaran</h2>
               <p class="text-[11px] text-inkMuted">Channel: ${escapeHtml(getChannelLabel(posState.channel))}</p>
             </div>
-            <button type="button" data-close-mob-cart class="w-9 h-9 rounded-[10px] text-inkMuted hover:bg-subtle flex items-center justify-center" aria-label="Tutup">
+            <button type="button" data-close-mob-cart class="w-10 h-10 rounded-[10px] text-inkMuted hover:bg-subtle flex items-center justify-center" aria-label="Tutup">
               <i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i>
             </button>
           </div>
@@ -923,6 +946,8 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
       const found = posState.cart.find((c) => c.menuId === menuId);
       if (found) found.qty += 1;
       else posState.cart.push({ menuId, qty: 1 });
+      posState.lastAddedMenuId = menuId;
+      posState.shouldBumpCart = true;
       rerender();
     });
   });

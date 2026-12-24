@@ -30,6 +30,11 @@ import {
   showToast,
   refreshIcons,
 } from '../utils.js';
+import {
+  initSlidingPillGroup,
+  applyBentoStagger,
+  animateScaleBars,
+} from '../motionEngine.js';
 
 let activeSimTab = 'promo';
 const CHANNEL_ORDER = ['offline', 'gofood', 'grabfood', 'shopeefood'];
@@ -65,7 +70,7 @@ export function setSimulasiSubTab(tab) {
 function renderPromoSubTab(container, { menus, settings }) {
   if (menus.length === 0) {
     container.innerHTML = `
-      <div class="ls-card p-8 text-center">
+      <div class="ls-bento-tile p-8 text-center">
         <p class="text-[15px] font-semibold text-ink">Belum ada menu untuk disimulasikan</p>
         <p class="text-[13px] text-inkSecondary mt-1">Tambahkan resep menu di tab Dapur &amp; HPP agar bisa menguji promo &amp; diskon.</p>
       </div>
@@ -88,11 +93,15 @@ function renderPromoSubTab(container, { menus, settings }) {
   });
 
   const statusMeta = getMarginBadgeMeta(sim.status);
+  const sliderMax = promoState.promoType === 'percent' ? 80 : Math.max(1000, sim.normalPrice);
+  const sliderVal = Math.min(sliderMax, Math.max(0, safeNum(promoState.promoValue, 0)));
+  const initialBarRatio = sim.promoMargin <= 0 ? 0.04 : Math.max(0.06, Math.min(1, sim.promoMargin / 65));
+  const initialBarColor = sim.status === 'sehat' ? 'bg-brand' : sim.status === 'waspada' ? 'bg-warn' : 'bg-danger';
 
   container.innerHTML = `
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-      <!-- Left: Controls -->
-      <section class="ls-card p-5 lg:col-span-5 space-y-4">
+      <!-- Left: Controls (Bento Split Panel) -->
+      <section class="ls-bento-tile p-5 lg:col-span-5 space-y-4">
         <div>
           <h2 class="text-[15px] font-semibold text-ink">Uji Promo &amp; Diskon Sebelum Tayang</h2>
           <p class="text-[12px] text-inkMuted mt-0.5">Pastikan diskon Ojol atau promo Buy 1 Get 1 tidak membuat Anda rugi.</p>
@@ -108,18 +117,17 @@ function renderPromoSubTab(container, { menus, settings }) {
         </div>
 
         <div>
-          <label class="block text-[12px] font-medium text-inkSecondary mb-1">Channel Penjualan</label>
-          <div class="grid grid-cols-2 gap-1.5">
+          <label class="block text-[12px] font-medium text-inkSecondary mb-1.5">Channel Penjualan</label>
+          <div id="sim-promo-ch-pills" class="ls-sliding-pills w-full overflow-x-auto" role="tablist" aria-label="Pilih Channel Simulasi Promo">
+            <span class="ls-sliding-pill-indicator" aria-hidden="true"></span>
             ${CHANNEL_ORDER.map(
               (key) => `
                 <button
                   type="button"
+                  role="tab"
                   data-promo-ch="${key}"
-                  class="px-3 py-2 rounded-[10px] border text-[12px] font-medium transition-colors ${
-                    promoState.channelKey === key
-                      ? 'border-brand bg-brandSoft text-brand font-semibold'
-                      : 'border-borderDefault bg-surface text-inkSecondary hover:bg-subtle'
-                  }"
+                  aria-selected="${promoState.channelKey === key ? 'true' : 'false'}"
+                  class="ls-sliding-pill-btn flex-1 text-[12px] px-2.5 py-2 min-h-[38px] ${promoState.channelKey === key ? 'is-active' : ''}"
                 >
                   ${escapeHtml(getChannelLabel(key))}
                 </button>
@@ -129,7 +137,7 @@ function renderPromoSubTab(container, { menus, settings }) {
         </div>
 
         <div>
-          <label class="block text-[12px] font-medium text-inkSecondary mb-1">Skema Promo</label>
+          <label class="block text-[12px] font-medium text-inkSecondary mb-1.5">Skema Promo</label>
           <div class="grid grid-cols-3 gap-1.5">
             ${[
               { id: 'percent', label: 'Diskon %' },
@@ -141,7 +149,7 @@ function renderPromoSubTab(container, { menus, settings }) {
                   <button
                     type="button"
                     data-promo-type="${t.id}"
-                    class="px-2.5 py-2 rounded-[10px] border text-[12px] font-medium transition-colors ${
+                    class="px-2.5 py-2.5 min-h-[42px] rounded-[12px] border text-[12px] font-medium transition-colors ${
                       promoState.promoType === t.id
                         ? 'border-brand bg-brandSoft text-brand font-semibold'
                         : 'border-borderDefault bg-surface text-inkSecondary hover:bg-subtle'
@@ -158,10 +166,25 @@ function renderPromoSubTab(container, { menus, settings }) {
         ${
           promoState.promoType !== 'bogo'
             ? `
-              <div>
-                <label for="sim-promo-val" class="block text-[12px] font-medium text-inkSecondary mb-1">
-                  ${promoState.promoType === 'percent' ? 'Besar Diskon (%)' : 'Nominal Potongan (Rp)'}
-                </label>
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <label for="sim-promo-val" class="text-[12px] font-medium text-inkSecondary">
+                    ${promoState.promoType === 'percent' ? 'Besar Diskon (%)' : 'Nominal Potongan (Rp)'}
+                  </label>
+                  <span id="sim-promo-slider-label" class="text-[12px] font-semibold text-brand tabular-nums">
+                    ${promoState.promoType === 'percent' ? `${sliderVal}%` : formatRupiah(sliderVal)}
+                  </span>
+                </div>
+                <input
+                  id="sim-promo-slider"
+                  type="range"
+                  min="0"
+                  max="${sliderMax}"
+                  step="${promoState.promoType === 'percent' ? 1 : 500}"
+                  value="${sliderVal}"
+                  class="w-full accent-brand cursor-pointer h-2 rounded-lg bg-subtle"
+                  aria-label="Geser nilai promo"
+                />
                 <input
                   id="sim-promo-val"
                   type="number"
@@ -174,27 +197,38 @@ function renderPromoSubTab(container, { menus, settings }) {
               </div>
             `
             : `
-              <div class="p-3 rounded-[10px] bg-subtle border border-borderDefault text-[12px] text-inkSecondary">
-                <strong>Skema Buy 1 Get 1:</strong> Pelanggan membayar 1 porsi (${formatRupiah(sim.normalPrice)}) dan menerima 2 porsi (2× HPP = <strong class="tabular-nums">${formatRupiah(sim.effectiveHpp)}</strong>).
+              <div class="p-3 rounded-[12px] bg-subtle border border-borderDefault text-[12px] text-inkSecondary">
+                <strong>Skema Buy 1 Get 1:</strong> Pelanggan membayar 1 porsi (${formatRupiah(sim.normalPrice)}) dan menerima 2 porsi (2&times; HPP = <strong class="tabular-nums">${formatRupiah(sim.effectiveHpp)}</strong>).
               </div>
             `
         }
       </section>
 
-      <!-- Right: Live Comparison Result -->
-      <section class="ls-card p-5 lg:col-span-7 space-y-4">
+      <!-- Right: Live Comparison Result (Bento Split Panel, Zero-CLS) -->
+      <section class="ls-bento-tile p-5 lg:col-span-7 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-borderDefault">
           <div>
             <p class="text-[12px] font-medium text-inkMuted">Hasil Simulasi Promo (${escapeHtml(getChannelLabel(promoState.channelKey))})</p>
             <h3 class="text-[17px] font-semibold text-ink mt-0.5">${escapeHtml(menu.name)}</h3>
           </div>
-          <span class="${statusMeta.pillClass} !text-[12px] !px-3 !py-1 tabular-nums">
+          <span id="sim-res-badge" class="${statusMeta.pillClass} !text-[12px] !px-3 !py-1 tabular-nums ls-kinetic-val">
             Status: ${sim.statusLabel} (${formatPercent(sim.promoMargin)})
           </span>
         </div>
 
+        <!-- Live Margin Bar -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-[11px] text-inkMuted">
+            <span>Indikator Kesehatan Margin Promo</span>
+            <span id="sim-res-margin-txt" class="font-semibold text-ink tabular-nums">${formatPercent(sim.promoMargin)}</span>
+          </div>
+          <div class="h-2 w-full rounded-full bg-subtle overflow-hidden" aria-hidden="true">
+            <div id="sim-res-bar" data-scale-bar="${initialBarRatio.toFixed(4)}" class="ls-bar-scale-fill h-full w-full rounded-full ${initialBarColor}" style="transform: scaleX(0);"></div>
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div class="p-4 rounded-[12px] bg-subtle/60 border border-borderDefault space-y-2 tabular-nums">
+          <div class="p-4 rounded-[14px] bg-subtle/60 border border-borderDefault space-y-2 tabular-nums">
             <p class="text-[11px] font-semibold uppercase tracking-wide text-inkMuted">Kondisi Normal</p>
             <div class="flex justify-between text-[13px]">
               <span class="text-inkSecondary">Harga Jual</span>
@@ -214,7 +248,7 @@ function renderPromoSubTab(container, { menus, settings }) {
             </div>
           </div>
 
-          <div class="p-4 rounded-[12px] border space-y-2 tabular-nums ${
+          <div id="sim-res-promo-card" class="p-4 rounded-[14px] border space-y-2 tabular-nums transition-colors duration-200 ${
             sim.status === 'boncos'
               ? 'bg-dangerSoft/60 border-[#FECDD3]'
               : sim.status === 'waspada'
@@ -224,32 +258,34 @@ function renderPromoSubTab(container, { menus, settings }) {
             <p class="text-[11px] font-semibold uppercase tracking-wide text-inkSecondary">Setelah Promo</p>
             <div class="flex justify-between text-[13px]">
               <span class="text-inkSecondary">Harga Promo</span>
-              <strong class="text-ink">${formatRupiah(sim.promoPrice)}</strong>
+              <strong id="sim-res-price" class="text-ink ls-kinetic-val">${formatRupiah(sim.promoPrice)}</strong>
             </div>
             <div class="flex justify-between text-[13px]">
               <span class="text-inkSecondary">HPP Ditanggung</span>
-              <span class="text-ink">${formatRupiah(sim.effectiveHpp)}</span>
+              <span id="sim-res-hpp" class="text-ink">${formatRupiah(sim.effectiveHpp)}</span>
             </div>
             <div class="flex justify-between text-[13px]">
               <span class="text-inkSecondary">Potongan Aplikasi</span>
-              <span class="text-danger">-${formatRupiah(sim.promoChannelFee)}</span>
+              <span id="sim-res-fee" class="text-danger ls-kinetic-val">-${formatRupiah(sim.promoChannelFee)}</span>
             </div>
             <div class="pt-2 border-t border-borderDefault flex justify-between text-[14px]">
               <span class="font-semibold text-inkSecondary">Profit Promo</span>
-              <strong class="${sim.promoProfit < 0 ? 'text-danger' : sim.status === 'sehat' ? 'text-brand' : 'text-warn'}">
+              <strong id="sim-res-profit" class="ls-kinetic-val ${sim.promoProfit < 0 ? 'text-danger' : sim.status === 'sehat' ? 'text-brand' : 'text-warn'}">
                 ${formatRupiah(sim.promoProfit)} (${formatPercent(sim.promoMargin)})
               </strong>
             </div>
           </div>
         </div>
 
-        <p class="text-[12px] text-inkSecondary leading-relaxed">
+        <p id="sim-res-verdict" class="text-[12px] text-inkSecondary leading-relaxed min-h-[36px]">
           ${
             sim.promoProfit < 0
               ? `<strong class="text-danger">Awas Boncos!</strong> Setiap transaksi promo ini Anda nombok <strong class="tabular-nums">${formatRupiah(Math.abs(sim.promoProfit))}</strong>. Turunkan persentase diskon atau pakai skema bundling.`
-              : sim.status === 'waspada'
-                ? `<strong class="text-warn">Margin Tipis (${formatPercent(sim.promoMargin)}).</strong> Promo masih untung ${formatRupiah(sim.promoProfit)}, tapi pastikan volume penjualan naik atau batasi kuota harian.`
-                : `<strong class="text-brand">Promo Aman!</strong> Margin tetap sehat di ${formatPercent(sim.promoMargin)} dengan profit bersih ${formatRupiah(sim.promoProfit)} per transaksi.`
+              : sim.status === 'boncos'
+                ? `<strong class="text-danger">Awas Boncos (${formatPercent(sim.promoMargin)})!</strong> Profit tinggal <strong class="tabular-nums">${formatRupiah(sim.promoProfit)}</strong>/transaksi (margin &lt; 20%). Turunkan diskon agar tidak tergerus biaya operasional.`
+                : sim.status === 'waspada'
+                  ? `<strong class="text-warn">Margin Tipis (${formatPercent(sim.promoMargin)}).</strong> Promo masih untung ${formatRupiah(sim.promoProfit)}, tapi pastikan volume penjualan naik atau batasi kuota harian.`
+                  : `<strong class="text-brand">Promo Aman!</strong> Margin tetap sehat di ${formatPercent(sim.promoMargin)} dengan profit bersih ${formatRupiah(sim.promoProfit)} per transaksi.`
           }
         </p>
         <p class="text-[11px] text-inkMuted leading-relaxed pt-2 border-t border-borderDefault">
@@ -259,7 +295,79 @@ function renderPromoSubTab(container, { menus, settings }) {
     </div>
   `;
 
+  initSlidingPillGroup(container.querySelector('#sim-promo-ch-pills'));
+  animateScaleBars(container);
+
   const rerender = () => renderPromoSubTab(container, { menus, settings });
+
+  // Zero-CLS kinetic in-place updater while sliding or typing
+  function updatePromoResultsInPlace(nextVal) {
+    promoState.promoValue = Math.max(0, safeNum(nextVal, 0));
+    const latest = simulatePromo({
+      menu,
+      channelKey: promoState.channelKey,
+      promoType: promoState.promoType,
+      promoValue: promoState.promoValue,
+      settings,
+    });
+    const meta = getMarginBadgeMeta(latest.status);
+
+    const lblEl = container.querySelector('#sim-promo-slider-label');
+    if (lblEl) {
+      lblEl.textContent =
+        promoState.promoType === 'percent' ? `${promoState.promoValue}%` : formatRupiah(promoState.promoValue);
+    }
+
+    const badgeEl = container.querySelector('#sim-res-badge');
+    if (badgeEl) {
+      badgeEl.className = `${meta.pillClass} !text-[12px] !px-3 !py-1 tabular-nums ls-kinetic-val`;
+      badgeEl.textContent = `Status: ${latest.statusLabel} (${formatPercent(latest.promoMargin)})`;
+    }
+
+    const marginTxtEl = container.querySelector('#sim-res-margin-txt');
+    if (marginTxtEl) marginTxtEl.textContent = formatPercent(latest.promoMargin);
+
+    const barEl = container.querySelector('#sim-res-bar');
+    if (barEl) {
+      const ratio = latest.promoMargin <= 0 ? 0.04 : Math.max(0.06, Math.min(1, latest.promoMargin / 65));
+      const barClr = latest.status === 'sehat' ? 'bg-brand' : latest.status === 'waspada' ? 'bg-warn' : 'bg-danger';
+      barEl.className = `ls-bar-scale-fill h-full w-full rounded-full ${barClr}`;
+      barEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    }
+
+    const cardEl = container.querySelector('#sim-res-promo-card');
+    if (cardEl) {
+      cardEl.className = `p-4 rounded-[14px] border space-y-2 tabular-nums transition-colors duration-200 ${
+        latest.status === 'boncos'
+          ? 'bg-dangerSoft/60 border-[#FECDD3]'
+          : latest.status === 'waspada'
+            ? 'bg-warnSoft/60 border-[#FDE68A]'
+            : 'bg-brandSoft/50 border-[#A7F3D0]'
+      }`;
+    }
+
+    const priceEl = container.querySelector('#sim-res-price');
+    if (priceEl) priceEl.textContent = formatRupiah(latest.promoPrice);
+    const feeEl = container.querySelector('#sim-res-fee');
+    if (feeEl) feeEl.textContent = `-${formatRupiah(latest.promoChannelFee)}`;
+    const profEl = container.querySelector('#sim-res-profit');
+    if (profEl) {
+      profEl.className = `ls-kinetic-val ${latest.promoProfit < 0 ? 'text-danger' : latest.status === 'sehat' ? 'text-brand' : 'text-warn'}`;
+      profEl.textContent = `${formatRupiah(latest.promoProfit)} (${formatPercent(latest.promoMargin)})`;
+    }
+
+    const verdictEl = container.querySelector('#sim-res-verdict');
+    if (verdictEl) {
+      verdictEl.innerHTML =
+        latest.promoProfit < 0
+          ? `<strong class="text-danger">Awas Boncos!</strong> Setiap transaksi promo ini Anda nombok <strong class="tabular-nums">${formatRupiah(Math.abs(latest.promoProfit))}</strong>. Turunkan persentase diskon atau pakai skema bundling.`
+          : latest.status === 'boncos'
+            ? `<strong class="text-danger">Awas Boncos (${formatPercent(latest.promoMargin)})!</strong> Profit tinggal <strong class="tabular-nums">${formatRupiah(latest.promoProfit)}</strong>/transaksi (margin &lt; 20%). Turunkan diskon agar tidak tergerus biaya operasional.`
+            : latest.status === 'waspada'
+              ? `<strong class="text-warn">Margin Tipis (${formatPercent(latest.promoMargin)}).</strong> Promo masih untung ${formatRupiah(latest.promoProfit)}, tapi pastikan volume penjualan naik atau batasi kuota harian.`
+              : `<strong class="text-brand">Promo Aman!</strong> Margin tetap sehat di ${formatPercent(latest.promoMargin)} dengan profit bersih ${formatRupiah(latest.promoProfit)} per transaksi.`;
+    }
+  }
 
   container.querySelector('#sim-promo-menu')?.addEventListener('change', (e) => {
     promoState.menuId = e.target.value;
@@ -282,9 +390,19 @@ function renderPromoSubTab(container, { menus, settings }) {
     });
   });
 
-  container.querySelector('#sim-promo-val')?.addEventListener('change', (e) => {
-    promoState.promoValue = Math.max(0, safeNum(e.target.value, 0));
-    rerender();
+  const sliderEl = container.querySelector('#sim-promo-slider');
+  const numInputEl = container.querySelector('#sim-promo-val');
+
+  sliderEl?.addEventListener('input', (e) => {
+    const val = safeNum(e.target.value, 0);
+    if (numInputEl) numInputEl.value = val;
+    updatePromoResultsInPlace(val);
+  });
+
+  numInputEl?.addEventListener('input', (e) => {
+    const val = Math.max(0, safeNum(e.target.value, 0));
+    if (sliderEl) sliderEl.value = Math.min(sliderMax, val);
+    updatePromoResultsInPlace(val);
   });
 }
 
@@ -294,7 +412,7 @@ function renderPromoSubTab(container, { menus, settings }) {
 function renderBundlingSubTab(container, { menus, settings }) {
   if (menus.length < 2) {
     container.innerHTML = `
-      <div class="ls-card p-8 text-center">
+      <div class="ls-bento-tile p-8 text-center">
         <p class="text-[15px] font-semibold text-ink">Butuh minimal 2 menu untuk paket bundling</p>
         <p class="text-[13px] text-inkSecondary mt-1">Tambahkan minimal 2 resep menu di tab Dapur &amp; HPP terlebih dahulu.</p>
       </div>
@@ -332,7 +450,7 @@ function renderBundlingSubTab(container, { menus, settings }) {
   container.innerHTML = `
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
       <!-- Left: Menu Selection (2-4 menus) -->
-      <section class="ls-card p-5 lg:col-span-6 space-y-4">
+      <section class="ls-bento-tile p-5 lg:col-span-6 space-y-4">
         <div class="flex items-center justify-between gap-2">
           <div>
             <h2 class="text-[15px] font-semibold text-ink">Pilih 2–4 Menu Paket Bundling</h2>
@@ -380,7 +498,7 @@ function renderBundlingSubTab(container, { menus, settings }) {
       </section>
 
       <!-- Right: Bundling Simulation Result -->
-      <section class="ls-card p-5 lg:col-span-6 space-y-4">
+      <section class="ls-bento-tile p-5 lg:col-span-6 space-y-4">
         <div class="flex items-center justify-between gap-2 pb-3 border-b border-borderDefault">
           <div>
             <p class="text-[12px] text-inkMuted">Analisis Profit Paket (${escapeHtml(getChannelLabel(bundlingState.channelKey))})</p>
@@ -412,12 +530,12 @@ function renderBundlingSubTab(container, { menus, settings }) {
           </div>
         </div>
 
-        <div class="p-3.5 rounded-[12px] bg-subtle border border-borderDefault flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="p-3.5 rounded-[14px] bg-subtle border border-borderDefault flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div class="text-[12px] tabular-nums">
             <span class="text-inkMuted block">Saran Harga Paket Minimum (Margin &ge; 25%)</span>
             <strong class="text-[16px] text-ink">${formatRupiah(sim.minSafeBundlePrice)}</strong>
           </div>
-          <button type="button" id="btn-apply-min-bundle" class="ls-btn-secondary !min-h-[36px] text-[12px] px-3 shrink-0">
+          <button type="button" id="btn-apply-min-bundle" class="ls-btn-secondary !min-h-[38px] text-[12px] px-3 shrink-0">
             Pakai Harga Minimum
           </button>
         </div>
@@ -518,7 +636,7 @@ function renderBepSubTab(container, { menus, transactions, settings, onDataChang
   container.innerHTML = `
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
       <!-- Left: Form Target & Biaya Tetap -->
-      <form id="bep-settings-form" class="ls-card p-5 lg:col-span-5 space-y-4">
+      <form id="bep-settings-form" class="ls-bento-tile p-5 lg:col-span-5 space-y-4">
         <div>
           <h2 class="text-[15px] font-semibold text-ink">Target Cuan &amp; Biaya Tetap Bulanan</h2>
           <p class="text-[12px] text-inkMuted mt-0.5">Hasil target harian otomatis disinkronkan ke progress bar Dashboard.</p>
@@ -560,26 +678,26 @@ function renderBepSubTab(container, { menus, transactions, settings, onDataChang
       <!-- Right: Concrete Daily Targets -->
       <section class="lg:col-span-7 space-y-3">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <article class="ls-card p-5 space-y-2">
+          <article class="ls-bento-tile p-5 space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-[12px] font-medium text-inkMuted">Titik Impas (BEP Harian)</span>
               <span class="ls-pill ls-pill-waspada">Balik Modal</span>
             </div>
             <p class="text-[28px] font-semibold text-ink tabular-nums leading-tight">
-              <span id="bep-res-portions">${formatNumber(bep.bepPortionsDaily)}</span> <span class="text-[14px] font-medium text-inkMuted">porsi / hari</span>
+              <span id="bep-res-portions" class="ls-kinetic-val">${formatNumber(bep.bepPortionsDaily)}</span> <span class="text-[14px] font-medium text-inkMuted">porsi / hari</span>
             </p>
             <p class="text-[12px] text-inkSecondary tabular-nums">
               Tutup biaya tetap <strong id="bep-res-fixed-daily">${formatRupiah(bep.dailyFixedCost)}</strong>/hari (Omzet min. <strong id="bep-res-bep-rev">${formatRupiah(bep.bepRevenueDaily)}</strong>).
             </p>
           </article>
 
-          <article class="ls-card p-5 space-y-2 border-brand/40 bg-brandSoft/25">
+          <article class="ls-bento-tile p-5 space-y-2 border-brand/40 bg-brandSoft/25">
             <div class="flex items-center justify-between">
               <span class="text-[12px] font-medium text-brand">Target Cuan Harian</span>
               <span class="ls-pill ls-pill-sehat">Target Owner</span>
             </div>
             <p class="text-[28px] font-semibold text-ink tabular-nums leading-tight">
-              <span id="bep-res-target-portions">${formatNumber(bep.targetPortionsDaily)}</span> <span class="text-[14px] font-medium text-inkMuted">porsi / hari</span>
+              <span id="bep-res-target-portions" class="ls-kinetic-val">${formatNumber(bep.targetPortionsDaily)}</span> <span class="text-[14px] font-medium text-inkMuted">porsi / hari</span>
             </p>
             <p class="text-[12px] text-inkSecondary tabular-nums">
               Target Profit <strong id="bep-res-target-daily" class="text-brand">${formatRupiah(bep.dailyTargetProfit)}</strong>/hari &bull; Target Omzet <strong id="bep-res-target-rev">${formatRupiah(bep.targetRevenueDaily)}</strong>/hari.
@@ -587,7 +705,7 @@ function renderBepSubTab(container, { menus, transactions, settings, onDataChang
           </article>
         </div>
 
-        <div class="ls-card p-5 space-y-2 text-[13px] text-inkSecondary leading-relaxed tabular-nums">
+        <div class="ls-bento-tile p-5 space-y-2 text-[13px] text-inkSecondary leading-relaxed tabular-nums">
           <h3 class="text-[14px] font-semibold text-ink">Ringkasan Strategi Harian</h3>
           <p>
             Dengan <strong id="bep-sum-days">${bep.openDaysMonthly}</strong> hari operasional per bulan, Anda perlu menjual minimal
@@ -689,7 +807,8 @@ export async function renderSimulasiView(container, { onDataChanged, onOpenUpgra
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
-          <div class="ls-segmented overflow-x-auto max-w-full" role="tablist" aria-label="Sub-menu Simulasi">
+          <div id="sim-subtab-pills" class="ls-sliding-pills overflow-x-auto max-w-full" role="tablist" aria-label="Sub-menu Simulasi">
+            <span class="ls-sliding-pill-indicator" aria-hidden="true"></span>
             ${tabs
               .map(
                 (t) => `
@@ -698,7 +817,7 @@ export async function renderSimulasiView(container, { onDataChanged, onOpenUpgra
                     role="tab"
                     data-sim-tab="${t.id}"
                     aria-selected="${activeSimTab === t.id ? 'true' : 'false'}"
-                    class="ls-segmented-btn ${activeSimTab === t.id ? 'is-active' : ''}"
+                    class="ls-sliding-pill-btn min-h-[38px] ${activeSimTab === t.id ? 'is-active' : ''}"
                   >
                     <span>${t.label}</span>
                     ${t.proOnly && !proActive ? '<span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-brandSoft text-brand">Pro</span>' : ''}
@@ -708,7 +827,7 @@ export async function renderSimulasiView(container, { onDataChanged, onOpenUpgra
               .join('')}
           </div>
 
-          <button type="button" id="btn-open-matrix-from-sim" class="ls-btn-secondary !min-h-[38px] text-[12px] px-3 shrink-0">
+          <button type="button" id="btn-open-matrix-from-sim" class="ls-btn-secondary !min-h-[40px] text-[12px] px-3 shrink-0">
             <i data-lucide="layout-grid" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
             <span>Matriks 2x2${!proActive ? ' (Pro)' : ''}</span>
           </button>
@@ -720,6 +839,7 @@ export async function renderSimulasiView(container, { onDataChanged, onOpenUpgra
   `;
 
   refreshIcons();
+  initSlidingPillGroup(container.querySelector('#sim-subtab-pills'));
 
   container.querySelectorAll('[data-sim-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -785,4 +905,6 @@ export async function renderSimulasiView(container, { onDataChanged, onOpenUpgra
       renderSimBoronganTab(subEl, { menus, ingredients, subRecipes, settings });
     }
   }
+
+  applyBentoStagger(subEl, { selector: '.ls-bento-tile', stepMs: 45 });
 }

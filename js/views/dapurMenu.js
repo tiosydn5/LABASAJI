@@ -24,6 +24,7 @@ import {
   showToast,
   refreshIcons,
 } from '../utils.js';
+import { animateScaleBars, initSlidingPillGroup } from '../motionEngine.js';
 
 const menuViewState = {
   selectedChannel: 'gofood',
@@ -138,13 +139,13 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
   const modal = openMenuModal(
     'menu-form-modal',
     `
-      <div class="ls-card w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="ls-bento-tile ls-sheet-slide-up w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
         <div class="px-5 py-4 border-b border-borderDefault flex items-center justify-between gap-3">
           <div>
             <h2 class="text-[16px] font-semibold text-ink">${isEdit ? 'Edit Menu & Harga Ojol' : 'Tambah Menu & Kalkulator Harga Ojol'}</h2>
             <p class="text-[12px] text-inkMuted">Hitung HPP resep per porsi dan harga jual aman untuk Offline &amp; Ojol.</p>
           </div>
-          <button type="button" data-close-menu-modal class="w-9 h-9 rounded-[10px] text-inkMuted hover:bg-subtle hover:text-ink flex items-center justify-center" aria-label="Tutup">
+          <button type="button" data-close-menu-modal class="w-10 h-10 rounded-[10px] text-inkMuted hover:bg-subtle hover:text-ink flex items-center justify-center" aria-label="Tutup">
             <i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i>
           </button>
         </div>
@@ -193,7 +194,7 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
             </div>
           </div>
 
-          <div class="p-4 rounded-[12px] bg-subtle border border-borderDefault flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="p-4 rounded-[14px] bg-subtle border border-borderDefault flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="text-[12px] text-inkSecondary tabular-nums space-y-0.5">
               <p>Bahan/Porsi: <strong id="menu-hpp-recipe" class="text-ink">Rp 0</strong> &bull; Kemasan: <strong id="menu-hpp-pack" class="text-ink">Rp 0</strong> &bull; Overhead: <strong id="menu-hpp-over" class="text-ink">Rp 0</strong></p>
               <p class="text-[11px] text-inkMuted">HPP Total per porsi menjadi dasar perhitungan Auto-Pricing Ojol di bawah.</p>
@@ -219,7 +220,7 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
             </div>
 
             <!-- Target Profit & Rounding Controls -->
-            <div class="p-3.5 rounded-[12px] bg-surface border border-borderDefault grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+            <div class="p-3.5 rounded-[14px] bg-surface border border-borderDefault grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
               <div class="sm:col-span-4">
                 <label class="block text-[12px] font-medium text-inkSecondary mb-1">Mode Target Profit</label>
                 <div class="ls-segmented w-full grid grid-cols-2" role="tablist">
@@ -249,7 +250,7 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
               ${channels
                 .map(
                   (ch) => `
-                    <div class="p-3.5 rounded-[12px] border border-borderDefault bg-surface space-y-2.5" data-sim-card="${escapeHtml(ch.key)}">
+                    <div class="p-3.5 rounded-[14px] border border-borderDefault bg-surface space-y-2.5" data-sim-card="${escapeHtml(ch.key)}">
                       <div class="flex items-center justify-between gap-2">
                         <div>
                           <span class="text-[13px] font-semibold text-ink">${escapeHtml(ch.label)}</span>
@@ -285,9 +286,14 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
                         />
                       </div>
 
-                      <div class="pt-1 border-t border-borderDefault flex items-center justify-between text-[12px] tabular-nums">
-                        <span class="text-inkMuted">Potongan: <strong data-sim-fee="${escapeHtml(ch.key)}" class="text-inkSecondary">Rp 0</strong></span>
-                        <span class="text-inkMuted">Profit: <strong data-sim-profit="${escapeHtml(ch.key)}" class="text-ink">Rp 0</strong></span>
+                      <div class="pt-1 border-t border-borderDefault space-y-1.5">
+                        <div class="flex items-center justify-between text-[12px] tabular-nums">
+                          <span class="text-inkMuted">Potongan: <strong data-sim-fee="${escapeHtml(ch.key)}" class="text-inkSecondary">Rp 0</strong></span>
+                          <span class="text-inkMuted">Profit: <strong data-sim-profit="${escapeHtml(ch.key)}" class="text-ink ls-kinetic-val">Rp 0</strong></span>
+                        </div>
+                        <div class="h-1.5 w-full rounded-full bg-subtle overflow-hidden" aria-hidden="true">
+                          <div data-sim-bar="${escapeHtml(ch.key)}" class="ls-bar-scale-fill h-full w-full rounded-full bg-brand" style="transform: scaleX(0);"></div>
+                        </div>
                       </div>
                     </div>
                   `
@@ -395,10 +401,23 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
         profEl.textContent = formatRupiah(metrics.netProfit);
         profEl.className =
           metrics.netProfit < 0
-            ? 'text-danger font-semibold'
+            ? 'text-danger font-semibold ls-kinetic-val'
             : metrics.status === 'sehat'
-              ? 'text-brand font-semibold'
-              : 'text-ink font-semibold';
+              ? 'text-brand font-semibold ls-kinetic-val'
+              : 'text-ink font-semibold ls-kinetic-val';
+      }
+
+      const barEl = form.querySelector(`[data-sim-bar="${ch.key}"]`);
+      if (barEl) {
+        const ratio = metrics.marginPercent <= 0 ? 0.04 : Math.max(0.06, Math.min(1, metrics.marginPercent / 65));
+        const barColor =
+          metrics.status === 'sehat'
+            ? 'bg-brand'
+            : metrics.status === 'waspada'
+              ? 'bg-warn'
+              : 'bg-danger';
+        barEl.className = `ls-bar-scale-fill h-full w-full rounded-full ${barColor}`;
+        barEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
       }
     });
   }
@@ -687,7 +706,7 @@ export async function renderMenuTab(container, { onMutated, onSwitchSubTab, onOp
   container.innerHTML = `
     <div class="space-y-4">
       <!-- Toolbar: Search, Channel Toggle & Add Button -->
-      <div class="ls-card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div class="ls-bento-tile p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
           <div class="relative flex-1 max-w-xs">
             <i data-lucide="search" class="w-4 h-4 text-inkMuted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></i>
@@ -696,12 +715,13 @@ export async function renderMenuTab(container, { onMutated, onSwitchSubTab, onOp
               type="search"
               value="${escapeHtml(menuViewState.search)}"
               placeholder="Cari nama menu..."
-              class="ls-input pl-9"
+              class="ls-input !pl-9"
               aria-label="Cari menu"
             />
           </div>
 
-          <div class="ls-segmented overflow-x-auto max-w-full" role="tablist" aria-label="Pilih channel harga jual">
+          <div id="menu-channel-pills" class="ls-sliding-pills overflow-x-auto max-w-full" role="tablist" aria-label="Pilih channel harga jual">
+            <span class="ls-sliding-pill-indicator" aria-hidden="true"></span>
             ${CHANNEL_ORDER.map(
               (key) => `
                 <button
@@ -709,7 +729,7 @@ export async function renderMenuTab(container, { onMutated, onSwitchSubTab, onOp
                   role="tab"
                   data-menu-channel="${key}"
                   aria-selected="${activeChannel === key ? 'true' : 'false'}"
-                  class="ls-segmented-btn text-[12px] px-3 py-1.5 ${activeChannel === key ? 'is-active' : ''}"
+                  class="ls-sliding-pill-btn text-[12px] px-3 py-2 min-h-[38px] ${activeChannel === key ? 'is-active' : ''}"
                 >
                   ${escapeHtml(getChannelLabel(key))}
                 </button>
@@ -734,7 +754,7 @@ export async function renderMenuTab(container, { onMutated, onSwitchSubTab, onOp
       ${
         !hasMaterials
           ? `
-            <div class="ls-card p-8 text-center">
+            <div class="ls-bento-tile p-8 text-center">
               <p class="text-[15px] font-semibold text-ink">Tambahkan Bahan Baku terlebih dahulu</p>
               <p class="text-[13px] text-inkSecondary mt-1 max-w-md mx-auto">
                 Untuk menyusun resep menu dan menghitung harga jual Ojol yang aman, tambahkan minimal 1 bahan baku.
@@ -744,7 +764,7 @@ export async function renderMenuTab(container, { onMutated, onSwitchSubTab, onOp
           `
           : sortedMenus.length === 0
             ? `
-              <div class="ls-card p-8 text-center">
+              <div class="ls-bento-tile p-8 text-center">
                 <p class="text-[15px] font-semibold text-ink">Belum ada resep menu</p>
                 <p class="text-[13px] text-inkSecondary mt-1 max-w-md mx-auto">
                   Buat menu pertama Anda untuk melihat HPP per porsi dan simulasi harga jual GoFood, GrabFood, dan ShopeeFood.
@@ -757,19 +777,19 @@ export async function renderMenuTab(container, { onMutated, onSwitchSubTab, onOp
             `
             : filteredMenus.length === 0
               ? `
-                <div class="ls-card p-8 text-center">
+                <div class="ls-bento-tile p-8 text-center">
                   <p class="text-[14px] font-medium text-inkSecondary">Tidak ada menu yang cocok dengan pencarian Anda.</p>
                 </div>
               `
               : `
-                <div class="ls-card overflow-hidden">
+                <div class="ls-bento-tile overflow-hidden">
                   <!-- Desktop Header Row -->
                   <div class="hidden md:grid md:grid-cols-12 gap-3 px-5 py-3 bg-subtle/70 border-b border-borderDefault text-[11px] font-semibold text-inkMuted uppercase tracking-wide">
-                    <div class="col-span-4">Menu &amp; Kategori</div>
+                    <div class="col-span-3">Menu &amp; Kategori</div>
                     <div class="col-span-2 text-right">HPP / Porsi</div>
                     <div class="col-span-2 text-right">Harga ${escapeHtml(getChannelLabel(activeChannel))}</div>
                     <div class="col-span-2 text-right">Profit &amp; Margin</div>
-                    <div class="col-span-2 text-right">Aksi</div>
+                    <div class="col-span-3 text-right">Aksi</div>
                   </div>
 
                   <div class="divide-y divide-borderDefault">
@@ -778,9 +798,19 @@ export async function renderMenuTab(container, { onMutated, onSwitchSubTab, onOp
                         const metrics = calculateMenuMargin(menu, activeChannel, settings);
                         const badge = getMarginBadgeMeta(metrics.status);
                         const itemCount = (menu.items || []).length;
+                        const marginRatio =
+                          metrics.marginPercent <= 0
+                            ? 0.04
+                            : Math.max(0.06, Math.min(1, metrics.marginPercent / 65));
+                        const barColor =
+                          metrics.status === 'sehat'
+                            ? 'bg-brand'
+                            : metrics.status === 'waspada'
+                              ? 'bg-warn'
+                              : 'bg-danger';
                         return `
                           <div class="px-4 lg:px-5 py-3.5 grid grid-cols-1 md:grid-cols-12 gap-3 items-center hover:bg-subtle/30 transition-colors">
-                            <div class="md:col-span-4 min-w-0">
+                            <div class="md:col-span-3 min-w-0">
                               <div class="flex items-center gap-2 flex-wrap">
                                 <p class="text-[14px] font-semibold text-ink truncate">${escapeHtml(menu.name)}</p>
                                 <span class="ls-pill ls-pill-neutral">${escapeHtml(menu.category || 'Umum')}</span>
@@ -807,20 +837,25 @@ export async function renderMenuTab(container, { onMutated, onSwitchSubTab, onOp
                               </div>
                             </div>
 
-                            <div class="md:col-span-2 flex md:flex-col items-center md:items-end justify-between gap-1">
-                              <span class="text-[13px] font-semibold tabular-nums ${metrics.netProfit < 0 ? 'text-danger' : 'text-ink'}">
-                                ${formatRupiah(metrics.netProfit)}
-                              </span>
-                              <span class="${badge.pillClass} tabular-nums">
-                                ${badge.label} ${formatPercent(metrics.marginPercent)}
-                              </span>
+                            <div class="md:col-span-2 flex md:flex-col items-center md:items-end justify-between gap-1.5">
+                              <div class="flex items-center md:flex-col md:items-end gap-1.5">
+                                <span class="text-[13px] font-semibold tabular-nums ${metrics.netProfit < 0 ? 'text-danger' : 'text-ink'}">
+                                  ${formatRupiah(metrics.netProfit)}
+                                </span>
+                                <span class="${badge.pillClass} tabular-nums">
+                                  ${badge.label} ${formatPercent(metrics.marginPercent)}
+                                </span>
+                              </div>
+                              <div class="w-24 h-1.5 rounded-full bg-subtle overflow-hidden hidden sm:block" aria-hidden="true">
+                                <div data-scale-bar="${marginRatio.toFixed(4)}" class="ls-bar-scale-fill h-full w-full rounded-full ${barColor}" style="transform: scaleX(0);"></div>
+                              </div>
                             </div>
 
-                            <div class="md:col-span-2 flex items-center justify-end gap-1.5 pt-2 md:pt-0 border-t md:border-t-0 border-borderDefault">
+                            <div class="md:col-span-3 flex items-center justify-end gap-1.5 pt-2 md:pt-0 border-t md:border-t-0 border-borderDefault">
                               <button
                                 type="button"
                                 data-sop-menu="${escapeHtml(menu.id)}"
-                                class="ls-btn-secondary !min-h-[36px] px-2.5 text-[12px]"
+                                class="ls-btn-secondary !min-h-[38px] px-2.5 text-[12px]"
                                 title="Cetak Kartu SOP Dapur (Tanpa HPP)"
                               >
                                 <i data-lucide="printer" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
@@ -829,7 +864,7 @@ export async function renderMenuTab(container, { onMutated, onSwitchSubTab, onOp
                               <button
                                 type="button"
                                 data-edit-menu="${escapeHtml(menu.id)}"
-                                class="ls-btn-secondary !min-h-[36px] px-2.5 text-[12px]"
+                                class="ls-btn-secondary !min-h-[38px] px-2.5 text-[12px]"
                                 title="Edit menu"
                               >
                                 <i data-lucide="pencil" class="w-3.5 h-3.5" aria-hidden="true"></i>
@@ -838,7 +873,7 @@ export async function renderMenuTab(container, { onMutated, onSwitchSubTab, onOp
                               <button
                                 type="button"
                                 data-del-menu="${escapeHtml(menu.id)}"
-                                class="ls-btn-danger !min-h-[36px] px-2.5 text-[12px]"
+                                class="ls-btn-danger !min-h-[38px] px-2.5 text-[12px]"
                                 aria-label="Hapus ${escapeHtml(menu.name)}"
                                 title="Hapus menu"
                               >
@@ -857,12 +892,14 @@ export async function renderMenuTab(container, { onMutated, onSwitchSubTab, onOp
   `;
 
   refreshIcons();
+  initSlidingPillGroup(container.querySelector('#menu-channel-pills'));
+  animateScaleBars(container);
 
   // Channel toggle
   container.querySelectorAll('[data-menu-channel]').forEach((btn) => {
     btn.addEventListener('click', () => {
       menuViewState.selectedChannel = btn.dataset.menuChannel;
-      renderMenuTab(container, { onMutated, onSwitchSubTab });
+      renderMenuTab(container, { onMutated, onSwitchSubTab, onOpenUpgrade });
     });
   });
 
@@ -871,7 +908,7 @@ export async function renderMenuTab(container, { onMutated, onSwitchSubTab, onOp
   searchEl?.addEventListener('input', (e) => {
     menuViewState.search = e.target.value;
     const pos = e.target.selectionStart;
-    renderMenuTab(container, { onMutated, onSwitchSubTab }).then(() => {
+    renderMenuTab(container, { onMutated, onSwitchSubTab, onOpenUpgrade }).then(() => {
       const next = container.querySelector('#menu-search-input');
       if (next) {
         next.focus();

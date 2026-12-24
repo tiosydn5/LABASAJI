@@ -196,3 +196,31 @@ export function triggerTargetCelebration(cardEl, { sessionKey = 'labasaji_target
     cardEl.classList.remove('ls-target-pulse');
   }, 950);
 }
+
+/**
+ * Replay a short GPU pop/bump animation class on an element safely.
+ */
+export function triggerPopClass(el, className = 'ls-badge-pop') {
+  if (!el || prefersReducedMotion()) return;
+  el.classList.remove(className);
+  void el.offsetWidth;
+  el.classList.add(className);
+}
+
+/**
+ * Return an inline crisp SVG checkmark with stroke-dashoffset draw animation.
+ */
+export function buildAnimatedCheckSvg({ size = 20, strokeWidth = 2.6, color = 'currentColor' } = {}) {
+  return `
+    <svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        class="ls-svg-check-path"
+        d="M5 13l4 4L19 7"
+        stroke="${color}"
+        stroke-width="${strokeWidth}"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  `;
+}

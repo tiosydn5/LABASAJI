@@ -22,10 +22,12 @@ import {
   showToast,
   refreshIcons,
 } from '../utils.js';
+import { applyBentoStagger, buildAnimatedCheckSvg } from '../motionEngine.js';
 
 const belanjaState = {
   showAll: false,
-  selectedMap: new Map(), // ingredientId -> boolean
+  selectedMap: new Map(), // ingredientId -> boolean (included in restock)
+  boughtMap: new Map(), // ingredientId -> boolean (tactile "sudah dibeli" checklist)
   packsMap: new Map(), // ingredientId -> number
 };
 
@@ -76,13 +78,13 @@ function showShoppingWhatsAppModal(selectedRows, totalEstimate, settings) {
   const modal = openBelanjaModal(
     'belanja-wa-modal',
     `
-      <div class="ls-card w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="ls-bento-tile ls-sheet-slide-up w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
         <div class="px-5 py-4 border-b border-borderDefault flex items-center justify-between gap-3">
           <div>
             <h2 class="text-[16px] font-semibold text-ink">Kirim Daftar Belanja ke WhatsApp</h2>
             <p class="text-[12px] text-inkMuted">Siap kirim ke supplier atau simpan sebagai catatan belanja WA.</p>
           </div>
-          <button type="button" data-close-bwa class="w-9 h-9 rounded-[10px] text-inkMuted hover:bg-subtle flex items-center justify-center" aria-label="Tutup">
+          <button type="button" data-close-bwa class="w-10 h-10 rounded-[10px] text-inkMuted hover:bg-subtle flex items-center justify-center" aria-label="Tutup">
             <i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i>
           </button>
         </div>
@@ -119,13 +121,13 @@ function showRestockConfirmModal(selectedRows, totalEstimate, { onCompleted }) {
   const modal = openBelanjaModal(
     'belanja-restock-modal',
     `
-      <div class="ls-card w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="ls-bento-tile ls-sheet-slide-up w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
         <div class="px-5 py-4 border-b border-borderDefault flex items-center justify-between gap-3">
           <div>
             <h2 class="text-[16px] font-semibold text-ink">Konfirmasi Selesai Belanja</h2>
             <p class="text-[12px] text-inkMuted">Stok ${selectedRows.length} bahan baku terpilih akan langsung ditambahkan.</p>
           </div>
-          <button type="button" data-close-restock class="w-9 h-9 rounded-[10px] text-inkMuted hover:bg-subtle flex items-center justify-center" aria-label="Tutup">
+          <button type="button" data-close-restock class="w-10 h-10 rounded-[10px] text-inkMuted hover:bg-subtle flex items-center justify-center" aria-label="Tutup">
             <i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i>
           </button>
         </div>
@@ -189,6 +191,7 @@ function showRestockConfirmModal(selectedRows, totalEstimate, { onCompleted }) {
       );
       // Clear selection state so refreshed list recalculates cleanly
       belanjaState.selectedMap.clear();
+      belanjaState.boughtMap.clear();
       belanjaState.packsMap.clear();
       closeBelanjaModal('belanja-restock-modal');
 
@@ -205,7 +208,7 @@ function showRestockConfirmModal(selectedRows, totalEstimate, { onCompleted }) {
 /**
  * Render Tab Belanja (Restock List).
  */
-export async function renderBelanjaView(container, { navigate, onDataChanged, onOpenUpgrade }) {
+export async function renderBelanjaView(container, { navigate, onDataChanged, onOpenUpgrade, isQuickRerender = false }) {
   if (!isPro()) {
     renderProFeatureLockCard(container, {
       title: 'Daftar Belanja Otomatis & Restock 1-Klik',
@@ -251,6 +254,7 @@ export async function renderBelanjaView(container, { navigate, onDataChanged, on
   const rows = visibleIngredients.map((ing) => {
     const packs = Math.max(1, safeNum(belanjaState.packsMap.get(ing.id), 1));
     const isSelected = Boolean(belanjaState.selectedMap.get(ing.id));
+    const isBought = Boolean(belanjaState.boughtMap.get(ing.id));
     const perPack = calculateIngredientCost({
       purchasePrice: ing.purchasePrice,
       purchaseQty: ing.purchaseQty,
@@ -267,6 +271,7 @@ export async function renderBelanjaView(container, { navigate, onDataChanged, on
       ...ing,
       packs,
       isSelected,
+      isBought,
       addedEffectiveQty,
       totalPurchaseQty,
       subtotal,
@@ -274,8 +279,11 @@ export async function renderBelanjaView(container, { navigate, onDataChanged, on
     };
   });
 
-  const selectedRows = rows.filter((r) => r.isSelected);
+  const selectedRows = rows.filter((r) => r.isSelected || r.isBought);
+  const boughtRows = rows.filter((r) => r.isBought);
   const totalEstimate = selectedRows.reduce((sum, r) => sum + r.subtotal, 0);
+  const boughtEstimate = boughtRows.reduce((sum, r) => sum + r.subtotal, 0);
+  const remainingEstimate = Math.max(0, totalEstimate - boughtEstimate);
 
   container.innerHTML = `
     <div class="space-y-4">
@@ -286,24 +294,33 @@ export async function renderBelanjaView(container, { navigate, onDataChanged, on
             Daftar Belanja Otomatis
           </h1>
           <p class="text-[13px] text-inkMuted mt-0.5">
-            Otomatis mendeteksi bahan baku dengan stok &le; batas minimum beserta estimasi modal belanja.
+            Centang bahan saat sudah dibeli di pasar/supplier, lalu tekan Selesai Belanja untuk restock otomatis.
           </p>
         </div>
 
-        <label class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-[10px] bg-surface border border-borderDefault cursor-pointer self-start sm:self-auto">
+        <label class="inline-flex items-center gap-2.5 px-3.5 py-2.5 min-h-[42px] rounded-xl bg-surface border border-borderDefault cursor-pointer self-start sm:self-auto">
           <input id="toggle-show-all-bahan" type="checkbox" ${belanjaState.showAll ? 'checked' : ''} class="w-4 h-4 accent-brand" />
           <span class="text-[13px] font-medium text-inkSecondary">Tampilkan Semua Bahan (${ingredients.length})</span>
         </label>
       </div>
 
-      <!-- Summary & Practical Action Bar -->
-      <div class="ls-card p-4 lg:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+      <!-- Summary & Practical Action Bar (Bento Tile) -->
+      <div class="ls-bento-tile p-4 lg:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-2.5">
           <div>
-            <span class="text-[12px] font-medium text-inkMuted block">Estimasi Total Belanja (${selectedRows.length} bahan dipilih)</span>
-            <p class="text-[26px] lg:text-[28px] font-semibold text-ink tracking-tight leading-tight tabular-nums mt-0.5">
-              ${formatRupiah(totalEstimate)}
+            <span class="text-[12px] font-medium text-inkMuted block">
+              ${boughtRows.length > 0 ? `Sisa Belum Dibeli (${selectedRows.length - boughtRows.length} bahan)` : `Estimasi Total Belanja (${selectedRows.length} bahan)`}
+            </span>
+            <p class="text-[26px] lg:text-[28px] font-semibold text-ink tracking-tight leading-tight tabular-nums ls-kinetic-val mt-0.5">
+              ${formatRupiah(boughtRows.length > 0 ? remainingEstimate : totalEstimate)}
             </p>
+            ${
+              boughtRows.length > 0
+                ? `<p class="text-[11px] text-brand font-medium tabular-nums mt-0.5">
+                     Sudah dicentang: ${boughtRows.length}/${selectedRows.length} (${formatRupiah(boughtEstimate)}) &bull; Total rencana ${formatRupiah(totalEstimate)}
+                   </p>`
+                : ''
+            }
           </div>
           <div class="flex items-center gap-2">
             <span class="ls-pill ${criticalList.length > 0 ? 'ls-pill-boncos' : 'ls-pill-sehat'} tabular-nums">
@@ -338,7 +355,7 @@ export async function renderBelanjaView(container, { navigate, onDataChanged, on
       ${
         ingredients.length === 0
           ? `
-            <div class="ls-card p-8 text-center">
+            <div class="ls-bento-tile p-8 text-center">
               <p class="text-[15px] font-semibold text-ink">Belum ada data bahan baku</p>
               <p class="text-[13px] text-inkSecondary mt-1">Tambahkan bahan baku di tab Dapur &amp; HPP agar daftar belanja otomatis dapat bekerja.</p>
               <button type="button" id="btn-belanja-go-dapur" class="ls-btn-primary mt-4">Ke Tab Dapur &amp; HPP</button>
@@ -346,7 +363,7 @@ export async function renderBelanjaView(container, { navigate, onDataChanged, on
           `
           : rows.length === 0
             ? `
-              <div class="ls-card p-8 text-center space-y-2">
+              <div class="ls-bento-tile p-8 text-center space-y-2">
                 <span class="w-11 h-11 rounded-[12px] bg-brandSoft text-brand flex items-center justify-center mx-auto">
                   <i data-lucide="check-circle-2" class="w-6 h-6" aria-hidden="true"></i>
                 </span>
@@ -357,7 +374,7 @@ export async function renderBelanjaView(container, { navigate, onDataChanged, on
               </div>
             `
             : `
-              <div class="ls-card overflow-hidden">
+              <div class="ls-bento-tile overflow-hidden">
                 <!-- Desktop Header -->
                 <div class="hidden md:grid md:grid-cols-12 gap-3 px-5 py-3 bg-subtle/70 border-b border-borderDefault text-[11px] font-semibold text-inkMuted uppercase tracking-wide">
                   <div class="col-span-5">Bahan Baku &amp; Sisa Stok</div>
@@ -370,21 +387,30 @@ export async function renderBelanjaView(container, { navigate, onDataChanged, on
                   ${rows
                     .map(
                       (row) => `
-                        <div class="px-4 lg:px-5 py-3.5 grid grid-cols-1 md:grid-cols-12 gap-3 items-center transition-colors ${
-                          row.isSelected ? 'bg-surface' : 'bg-subtle/30 opacity-75'
+                        <div class="ls-belanja-row px-4 lg:px-5 py-3.5 grid grid-cols-1 md:grid-cols-12 gap-3 items-center ${
+                          row.isBought ? 'is-checked-done bg-subtle/30' : 'bg-surface'
                         }">
-                          <!-- Checkbox + Name + Stock -->
-                          <div class="md:col-span-5 flex items-start gap-3 min-w-0">
-                            <input
-                              type="checkbox"
+                          <!-- Tactile Animated Check Button + Name + Stock -->
+                          <div class="md:col-span-5 flex items-center gap-2 min-w-0">
+                            <button
+                              type="button"
+                              role="checkbox"
+                              aria-checked="${row.isBought ? 'true' : 'false'}"
+                              aria-label="Tandai ${escapeHtml(row.name)} sudah dibeli"
                               data-belanja-check="${escapeHtml(row.id)}"
-                              ${row.isSelected ? 'checked' : ''}
-                              class="mt-1 w-4 h-4 accent-brand shrink-0 cursor-pointer"
-                              aria-label="Pilih ${escapeHtml(row.name)}"
-                            />
+                              class="w-11 h-11 -ml-2 rounded-xl flex items-center justify-center shrink-0 hover:bg-subtle/70 transition-colors"
+                            >
+                              <span class="w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-colors ${
+                                row.isBought
+                                  ? 'bg-brand border-brand text-white'
+                                  : 'bg-surface border-borderStrong text-transparent'
+                              }">
+                                ${row.isBought ? buildAnimatedCheckSvg({ size: 15, strokeWidth: 2.8, color: '#FFFFFF' }) : ''}
+                              </span>
+                            </button>
                             <div class="min-w-0">
                               <div class="flex items-center gap-2 flex-wrap">
-                                <p class="text-[14px] font-semibold text-ink truncate">${escapeHtml(row.name)}</p>
+                                <p class="ls-belanja-title text-[14px] font-semibold text-ink truncate">${escapeHtml(row.name)}</p>
                                 <span class="${row.stockMeta.pillClass}">${row.stockMeta.label}</span>
                               </div>
                               <p class="text-[12px] text-inkMuted tabular-nums mt-0.5">
@@ -394,15 +420,15 @@ export async function renderBelanjaView(container, { navigate, onDataChanged, on
                           </div>
 
                           <!-- Pack Stepper -->
-                          <div class="md:col-span-3 flex items-center justify-between md:justify-center gap-2 pl-7 md:pl-0">
+                          <div class="md:col-span-3 flex items-center justify-between md:justify-center gap-2 pl-9 md:pl-0">
                             <span class="text-[12px] text-inkMuted md:hidden">Jumlah Beli</span>
                             <div class="flex items-center gap-2">
                               <div class="inline-flex items-center rounded-[10px] border border-borderDefault bg-surface">
-                                <button type="button" data-pack-dec="${escapeHtml(row.id)}" class="w-9 h-9 flex items-center justify-center text-inkSecondary hover:bg-subtle rounded-l-[10px]" aria-label="Kurangi paket">
+                                <button type="button" data-pack-dec="${escapeHtml(row.id)}" class="w-10 h-10 flex items-center justify-center text-inkSecondary hover:bg-subtle rounded-l-[10px]" aria-label="Kurangi paket">
                                   <i data-lucide="minus" class="w-3.5 h-3.5" aria-hidden="true"></i>
                                 </button>
                                 <span class="w-9 text-center text-[13px] font-semibold text-ink tabular-nums">${row.packs}</span>
-                                <button type="button" data-pack-inc="${escapeHtml(row.id)}" class="w-9 h-9 flex items-center justify-center text-brand hover:bg-brandSoft rounded-r-[10px]" aria-label="Tambah paket">
+                                <button type="button" data-pack-inc="${escapeHtml(row.id)}" class="w-10 h-10 flex items-center justify-center text-brand hover:bg-brandSoft rounded-r-[10px]" aria-label="Tambah paket">
                                   <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
                                 </button>
                               </div>
@@ -413,7 +439,7 @@ export async function renderBelanjaView(container, { navigate, onDataChanged, on
                           </div>
 
                           <!-- Added Usable Stock -->
-                          <div class="md:col-span-2 flex md:block items-center justify-between md:text-right pl-7 md:pl-0">
+                          <div class="md:col-span-2 flex md:block items-center justify-between md:text-right pl-9 md:pl-0">
                             <span class="text-[12px] text-inkMuted md:hidden">Tambah Stok Bersih</span>
                             <span class="text-[13px] font-medium text-brand tabular-nums">
                               +${formatNumber(row.addedEffectiveQty)} ${escapeHtml(row.usageUnit)}
@@ -421,7 +447,7 @@ export async function renderBelanjaView(container, { navigate, onDataChanged, on
                           </div>
 
                           <!-- Estimated Cost -->
-                          <div class="md:col-span-2 flex md:block items-center justify-between md:text-right pl-7 md:pl-0">
+                          <div class="md:col-span-2 flex md:block items-center justify-between md:text-right pl-9 md:pl-0">
                             <span class="text-[12px] text-inkMuted md:hidden">Estimasi Biaya</span>
                             <span class="text-[14px] font-semibold text-ink tabular-nums">${formatRupiah(row.subtotal)}</span>
                           </div>
@@ -437,8 +463,11 @@ export async function renderBelanjaView(container, { navigate, onDataChanged, on
   `;
 
   refreshIcons();
+  if (!isQuickRerender) {
+    applyBentoStagger(container, { selector: '.ls-bento-tile', stepMs: 45 });
+  }
 
-  const rerender = () => renderBelanjaView(container, { navigate, onDataChanged });
+  const rerender = () => renderBelanjaView(container, { navigate, onDataChanged, onOpenUpgrade, isQuickRerender: true });
 
   container.querySelector('#toggle-show-all-bahan')?.addEventListener('change', (e) => {
     belanjaState.showAll = Boolean(e.target.checked);
@@ -449,9 +478,13 @@ export async function renderBelanjaView(container, { navigate, onDataChanged, on
     if (navigate) navigate('dapur');
   });
 
-  container.querySelectorAll('[data-belanja-check]').forEach((chk) => {
-    chk.addEventListener('change', (e) => {
-      belanjaState.selectedMap.set(chk.dataset.belanjaCheck, Boolean(e.target.checked));
+  container.querySelectorAll('[data-belanja-check]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.belanjaCheck;
+      const nextBought = !Boolean(belanjaState.boughtMap.get(id));
+      belanjaState.boughtMap.set(id, nextBought);
+      // Ensure checked item is included in restock list
+      if (nextBought) belanjaState.selectedMap.set(id, true);
       rerender();
     });
   });
