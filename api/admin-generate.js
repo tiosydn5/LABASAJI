@@ -74,9 +74,19 @@ module.exports = async function handler(req, res) {
     });
   } catch (err) {
     console.error('[api/admin-generate] error:', err.message);
+    let hint = 'Cek SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, dan tabel licenses di Supabase.';
+    if (String(err.message || '').includes('SERVER_CONFIG_MISSING')) {
+      hint = 'Env var SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum terpasang di Vercel.';
+    } else if (err.status === 401 || err.status === 403) {
+      hint = `Supabase menolak kunci (HTTP ${err.status}). Pastikan SUPABASE_SERVICE_ROLE_KEY memakai service_role / sb_secret key yang benar.`;
+    } else if (err.status === 404) {
+      hint = 'Tabel licenses belum ditemukan (HTTP 404). Pastikan schema.sql sudah dijalankan di project Supabase yang sama.';
+    } else if (err.status) {
+      hint = `Supabase HTTP ${err.status}: ${String(err.message || '').slice(0, 120)}`;
+    }
     return sendJson(res, 500, {
       ok: false,
-      error: 'Gagal menghasilkan kode lisensi.',
+      error: `Gagal menghasilkan kode lisensi. ${hint}`,
     });
   }
 };

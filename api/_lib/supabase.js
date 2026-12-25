@@ -18,9 +18,12 @@ async function supabaseRequest(tablePath, { method = 'GET', query = '', body = n
 
   const headers = {
     apikey: serviceKey,
-    Authorization: `Bearer ${serviceKey}`,
     Accept: 'application/json',
   };
+  // Legacy JWT service_role keys require Authorization: Bearer; new sb_secret_ keys must only use apikey header
+  if (!serviceKey.startsWith('sb_secret_')) {
+    headers.Authorization = `Bearer ${serviceKey}`;
+  }
 
   if (body !== null) {
     headers['Content-Type'] = 'application/json';
