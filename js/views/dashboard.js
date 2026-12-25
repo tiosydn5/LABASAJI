@@ -694,15 +694,15 @@ export async function renderDashboardView(container, { period, navigate, onDataC
           : ''
       }
 
-      <!-- Compact Header Bar: Title + Single Sliding Period Pill + Quick Actions -->
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 min-w-0">
-          <div class="min-w-0">
-            <h1 class="text-[20px] lg:text-[22px] font-semibold text-ink tracking-tight leading-tight">
+      <!-- Compact Single-Row Header Bar: Title + Sliding Period Pill + Quick Actions -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 lg:gap-3 min-w-0">
+          <div class="min-w-0 shrink-0">
+            <h1 class="text-[19px] lg:text-[20px] font-semibold text-ink tracking-tight leading-tight whitespace-nowrap">
               Radar Anti-Boncos
             </h1>
-            <p class="text-[12.5px] text-inkMuted mt-0.5 truncate">
-              ${escapeHtml(settings.businessName)} &bull; Periode ${escapeHtml(periodLabel)}
+            <p class="text-[11.5px] text-inkMuted mt-0.5 truncate max-w-[220px]">
+              ${escapeHtml(settings.businessName)} &bull; ${escapeHtml(periodLabel)}
             </p>
           </div>
 
@@ -722,7 +722,7 @@ export async function renderDashboardView(container, { period, navigate, onDataC
                     role="tab"
                     data-dash-period="${pt.key}"
                     aria-selected="${period === pt.key ? 'true' : 'false'}"
-                    class="ls-sliding-pill-btn ${period === pt.key ? 'is-active' : ''}"
+                    class="ls-sliding-pill-btn !text-[11.5px] !px-2.5 !py-1.5 whitespace-nowrap ${period === pt.key ? 'is-active' : ''}"
                   >
                     ${pt.label}
                   </button>
@@ -732,24 +732,24 @@ export async function renderDashboardView(container, { period, navigate, onDataC
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+        <div class="flex flex-wrap lg:flex-nowrap items-center gap-1.5 self-start lg:self-auto shrink-0">
           ${
             d.unpaidKasbonCount > 0
-              ? `<button type="button" data-go-route="kasir" class="ls-pill ls-pill-waspada ls-spring-press tabular-nums !min-h-[36px] px-3">${d.unpaidKasbonCount} Kasbon Belum Lunas</button>`
+              ? `<button type="button" data-go-route="kasir" class="ls-pill ls-pill-waspada ls-spring-press tabular-nums !min-h-[34px] px-2.5 text-[11.5px] whitespace-nowrap" title="${d.unpaidKasbonCount} Kasbon Belum Lunas">${d.unpaidKasbonCount} Kasbon</button>`
               : ''
           }
-          <button type="button" id="btn-dash-daily-closing" class="ls-btn-secondary ls-spring-press !min-h-[36px] text-[12px] px-3" title="Kirim ringkasan tutup toko hari ini ke WhatsApp">
-            <i data-lucide="message-circle" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+          <button type="button" id="btn-dash-daily-closing" class="ls-btn-secondary ls-spring-press !min-h-[34px] text-[11.5px] px-2.5 whitespace-nowrap" title="Kirim ringkasan tutup toko hari ini ke WhatsApp">
+            <i data-lucide="message-circle" class="w-3.5 h-3.5 text-brand shrink-0" aria-hidden="true"></i>
             <span>Tutup Toko (WA)</span>
           </button>
-          <button type="button" id="btn-dash-monthly-report" class="ls-btn-secondary ls-spring-press !min-h-[36px] text-[12px] px-3">
-            <i data-lucide="file-text" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
-            <span>Rapor Bulanan (PDF)</span>
+          <button type="button" id="btn-dash-monthly-report" class="ls-btn-secondary ls-spring-press !min-h-[34px] text-[11.5px] px-2.5 whitespace-nowrap" title="Cetak Rapor Bisnis Bulanan (PDF A4)">
+            <i data-lucide="file-text" class="w-3.5 h-3.5 text-brand shrink-0" aria-hidden="true"></i>
+            <span>Rapor (PDF)</span>
           </button>
           ${
             needsBackupReminder
-              ? `<button type="button" id="btn-dash-backup-now" class="ls-btn-secondary ls-spring-press !min-h-[36px] text-[12px] px-3" title="Data lokal — buat cadangan JSON ke WA/Drive">
-                   <i data-lucide="download" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+              ? `<button type="button" id="btn-dash-backup-now" class="ls-btn-secondary ls-spring-press !min-h-[34px] text-[11.5px] px-2.5 whitespace-nowrap" title="Data lokal — buat cadangan JSON ke WA/Drive">
+                   <i data-lucide="download" class="w-3.5 h-3.5 text-brand shrink-0" aria-hidden="true"></i>
                    <span>Backup Sekarang</span>
                  </button>`
               : ''
