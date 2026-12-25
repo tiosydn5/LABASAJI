@@ -6,6 +6,7 @@
 
 import { getAll, getById, put, deleteById } from '../db.js';
 import { canAddMore, getLiteLimitFor } from '../license.js';
+import { openCommonCatalogModal } from '../ingredientCatalog.js';
 import {
   INGREDIENT_CATEGORIES,
   PURCHASE_UNITS,
@@ -529,7 +530,7 @@ export async function renderBahanTab(container, { onMutated, onOpenUpgrade }) {
               type="search"
               value="${escapeHtml(bahanState.search)}"
               placeholder="Cari nama bahan baku..."
-              class="ls-input pl-9"
+              class="ls-input !pl-9"
               aria-label="Cari bahan baku"
             />
           </div>
@@ -541,10 +542,14 @@ export async function renderBahanTab(container, { onMutated, onOpenUpgrade }) {
           </select>
         </div>
 
-        <div class="flex items-center justify-between lg:justify-end gap-3">
-          <span class="text-[12px] text-inkMuted tabular-nums">
+        <div class="flex flex-wrap items-center justify-between lg:justify-end gap-2">
+          <span class="text-[12px] text-inkMuted tabular-nums mr-1">
             ${ingredients.length} bahan${lowStockCount > 0 ? ` &bull; <strong class="text-warn">${lowStockCount} stok kritis</strong>` : ''}
           </span>
+          <button type="button" id="btn-open-catalog-bahan" class="ls-btn-secondary shrink-0 text-[12.5px]">
+            <i data-lucide="book-open" class="w-4 h-4 text-brand" aria-hidden="true"></i>
+            <span>Katalog Bahan</span>
+          </button>
           <button type="button" id="btn-add-bahan" class="ls-btn-primary shrink-0">
             <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
             <span>Tambah Bahan</span>
@@ -559,12 +564,18 @@ export async function renderBahanTab(container, { onMutated, onOpenUpgrade }) {
             <div class="ls-card p-8 text-center">
               <p class="text-[15px] font-semibold text-ink">Belum ada data bahan baku</p>
               <p class="text-[13px] text-inkSecondary mt-1 max-w-md mx-auto">
-                Tambahkan bahan baku pertama Anda lengkap dengan harga beli dan faktor susut agar HPP resep terhitung otomatis.
+                Tambahkan bahan baku Anda sendiri atau pilih cepat dari 44+ Katalog Bahan Umum UMKM lalu sesuaikan harganya.
               </p>
-              <button type="button" id="btn-add-bahan-empty" class="ls-btn-primary mt-4">
-                <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
-                <span>Tambah Bahan Pertama</span>
-              </button>
+              <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                <button type="button" id="btn-open-catalog-empty" class="ls-btn-secondary">
+                  <i data-lucide="book-open" class="w-4 h-4 text-brand" aria-hidden="true"></i>
+                  <span>Pilih dari Katalog Bahan Umum</span>
+                </button>
+                <button type="button" id="btn-add-bahan-empty" class="ls-btn-primary">
+                  <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
+                  <span>Tambah Manual</span>
+                </button>
+              </div>
             </div>
           `
           : filtered.length === 0
@@ -700,6 +711,16 @@ export async function renderBahanTab(container, { onMutated, onOpenUpgrade }) {
   };
   container.querySelector('#btn-add-bahan')?.addEventListener('click', handleAdd);
   container.querySelector('#btn-add-bahan-empty')?.addEventListener('click', handleAdd);
+
+  const handleOpenCatalog = () => {
+    openCommonCatalogModal({
+      existingIngredients: ingredients,
+      onImported: onMutated,
+      onOpenUpgrade,
+    });
+  };
+  container.querySelector('#btn-open-catalog-bahan')?.addEventListener('click', handleOpenCatalog);
+  container.querySelector('#btn-open-catalog-empty')?.addEventListener('click', handleOpenCatalog);
 
   // Edit & Delete
   container.querySelectorAll('[data-edit-bahan]').forEach((btn) => {

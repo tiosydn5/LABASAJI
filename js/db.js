@@ -207,6 +207,33 @@ export async function clearAllData() {
 }
 
 /**
+ * Safely clear demo/business operational stores (ingredients, subRecipes, menus, transactions, expenses)
+ * so the user can start fresh with their own culinary business.
+ * Preserves localStorage Pro License, QRIS image, PIN hash, channel fees, and envelope ratios.
+ */
+export async function clearDemoBusinessData() {
+  const currentSettings = await getSettings();
+  const db = await initDB();
+  const dataStores = ['ingredients', 'subRecipes', 'menus', 'transactions', 'expenses'];
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(dataStores, 'readwrite');
+    dataStores.forEach((name) => {
+      tx.objectStore(name).clear();
+    });
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+  await put('settings', {
+    ...currentSettings,
+    businessName: 'Usaha Kuliner Anda',
+    activePreset: null,
+    startedEmpty: true,
+    updatedAt: new Date().toISOString(),
+  });
+  return true;
+}
+
+/**
  * Export entire database as a serializable JSON object.
  */
 export async function exportAllJSON() {

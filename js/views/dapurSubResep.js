@@ -5,6 +5,7 @@
 
 import { getAll, deleteById } from '../db.js';
 import { canAddMore, getLiteLimitFor } from '../license.js';
+import { openQuickAddIngredientModal } from '../ingredientCatalog.js';
 import {
   SUBRECIPE_YIELD_UNITS,
   calculateSubRecipeCost,
@@ -122,12 +123,18 @@ function openSubRecipeFormModal(existing, ingredients, { onSaved }) {
 
           <!-- Komposisi Bahan -->
           <div class="space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <label class="text-[12px] font-semibold text-inkSecondary uppercase tracking-wide">Komposisi Bahan (per 1 Batch)</label>
-              <button type="button" id="btn-add-sub-item" class="ls-btn-ghost text-[12px] !min-h-[32px] px-2.5">
-                <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                <span>Tambah Bahan</span>
-              </button>
+              <div class="flex items-center gap-1.5">
+                <button type="button" id="btn-quick-add-ing-sub" class="ls-btn-secondary text-[12px] !min-h-[32px] px-2.5">
+                  <i data-lucide="package-plus" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+                  <span>+ Bahan Baru</span>
+                </button>
+                <button type="button" id="btn-add-sub-item" class="ls-btn-ghost text-[12px] !min-h-[32px] px-2.5">
+                  <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                  <span>Tambah Baris</span>
+                </button>
+              </div>
             </div>
             <div id="sub-items-list" class="space-y-2"></div>
           </div>
@@ -269,6 +276,24 @@ function openSubRecipeFormModal(existing, ingredients, { onSaved }) {
   form.querySelector('#btn-add-sub-item')?.addEventListener('click', () => {
     draftItems.push({ ingredientId: sortedIngredients[0]?.id || '', qty: 0 });
     renderItemRows();
+  });
+
+  form.querySelector('#btn-quick-add-ing-sub')?.addEventListener('click', () => {
+    openQuickAddIngredientModal({
+      existingCount: ingredientsMap.size,
+      onCreated: (newIng) => {
+        ingredientsMap.set(newIng.id, newIng);
+        sortedIngredients.push(newIng);
+        sortedIngredients.sort((a, b) => a.name.localeCompare(b.name, 'id'));
+        const emptyIdx = draftItems.findIndex((it) => !it.ingredientId);
+        if (emptyIdx >= 0) {
+          draftItems[emptyIdx] = { ingredientId: newIng.id, qty: draftItems[emptyIdx].qty || 50 };
+        } else {
+          draftItems.push({ ingredientId: newIng.id, qty: 50 });
+        }
+        renderItemRows();
+      },
+    });
   });
 
   [yieldQtyEl, yieldUnitEl].forEach((el) => {

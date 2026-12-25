@@ -3,7 +3,7 @@
  * Onboarding Empty State + 12-Column Crisp Culinary Bento Grid.
  */
 
-import { getAll, getSettings, put, shareOrDownloadBackupJSON } from '../db.js';
+import { getAll, getSettings, put, shareOrDownloadBackupJSON, clearDemoBusinessData } from '../db.js';
 import { PRESET_META, getPresetData, loadPresetIntoDB } from '../presets.js';
 import { showNotaModal } from './kasirPos.js';
 import { computeMenuEngineeringMatrix } from '../simEngine.js';
@@ -757,6 +757,25 @@ export async function renderDashboardView(container, { period, navigate, onDataC
         </div>
       </div>
 
+      ${
+        settings.activePreset
+          ? `
+            <div class="ls-card px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-subtle/60">
+              <div class="flex items-center gap-2 text-[12px] text-inkSecondary min-w-0">
+                <i data-lucide="info" class="w-4 h-4 text-brand shrink-0" aria-hidden="true"></i>
+                <span>
+                  Sedang melihat <strong>data contoh</strong> (${escapeHtml(settings.businessName)}). Siap pakai usaha sendiri? <span class="text-inkMuted">Lisensi Pro &amp; QRIS tetap aman.</span>
+                </span>
+              </div>
+              <button type="button" id="btn-dash-start-own-biz" class="ls-btn-secondary ls-spring-press !min-h-[34px] text-[11.5px] px-3 shrink-0 self-start sm:self-auto whitespace-nowrap">
+                <i data-lucide="eraser" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+                <span>Mulai Bersih</span>
+              </button>
+            </div>
+          `
+          : ''
+      }
+
       ${isEmptyWorkspace ? renderEmptyDashboardBanner() : ''}
 
       <!-- 12-Column Asymmetric Interactive Bento Grid -->
@@ -1211,6 +1230,22 @@ export async function renderDashboardView(container, { period, navigate, onDataC
       return;
     }
     openMonthlyReportModal({ settings, transactions, expenses });
+  });
+
+  // Safe "Mulai Bersih" from Demo Preset (preserves Pro license & QRIS)
+  container.querySelector('#btn-dash-start-own-biz')?.addEventListener('click', async () => {
+    const ok = window.confirm(
+      'Hapus data contoh & mulai input usaha Anda sendiri?\n\nTenang: Lisensi Pro, QRIS Toko, dan pengaturan tarif Ojol Anda tetap aman.'
+    );
+    if (!ok) return;
+    try {
+      await clearDemoBusinessData();
+      showToast('Data contoh dibersihkan! Silakan pilih Katalog Bahan Umum atau tambah bahan & menu Anda.');
+      await onDataChanged();
+      if (typeof navigate === 'function') navigate('dapur');
+    } catch (err) {
+      showToast(err.message || 'Gagal membersihkan data contoh.', 'danger');
+    }
   });
 
   // 1-Click Backup JSON from Reminder Banner (Web Share -> WA/Drive, fallback download)

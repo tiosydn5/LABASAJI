@@ -26,6 +26,7 @@ import {
   buildMenuThumbnailSvg,
 } from '../utils.js';
 import { animateScaleBars, initSlidingPillGroup } from '../motionEngine.js';
+import { openQuickAddIngredientModal } from '../ingredientCatalog.js';
 
 const menuViewState = {
   selectedChannel: 'gofood',
@@ -170,15 +171,21 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
 
           <!-- 2. Komposisi Resep -->
           <div class="space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="text-[13px] font-semibold text-ink">Komposisi Resep (Bahan Baku &amp; Sub-Resep)</h3>
-                <p class="text-[11px] text-inkMuted">Tambahkan semua bahan yang dipakai untuk 1 resep (dibagi jumlah hasil porsi).</p>
+                <p class="text-[11px] text-inkMuted">Bahan belum ada di daftar? Klik <strong>+ Bahan Baru</strong> tanpa keluar dari form ini.</p>
               </div>
-              <button type="button" id="btn-add-menu-item" class="ls-btn-ghost text-[12px] !min-h-[32px] px-2.5 shrink-0">
-                <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                <span>Tambah Item</span>
-              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="btn-quick-add-ing-menu" class="ls-btn-secondary text-[12px] !min-h-[32px] px-2.5">
+                  <i data-lucide="package-plus" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+                  <span>+ Bahan Baru</span>
+                </button>
+                <button type="button" id="btn-add-menu-item" class="ls-btn-ghost text-[12px] !min-h-[32px] px-2.5">
+                  <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                  <span>Tambah Baris</span>
+                </button>
+              </div>
             </div>
             <div id="menu-items-list" class="space-y-2"></div>
           </div>
@@ -188,6 +195,7 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
             <div>
               <label for="menu-packaging" class="block text-[12px] font-medium text-inkSecondary mb-1">Biaya Kemasan per Porsi (Rp)</label>
               <input id="menu-packaging" name="packagingCost" type="number" min="0" step="100" value="${initial.packagingCost}" class="ls-input tabular-nums" placeholder="1000" />
+              <p class="text-[10.5px] text-inkMuted mt-0.5">Isi 0 jika khusus dine-in tanpa kemasan.</p>
             </div>
             <div>
               <label for="menu-overhead" class="block text-[12px] font-medium text-inkSecondary mb-1">Overhead / Gas / Listrik per Porsi (Rp)</label>
@@ -529,6 +537,24 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
   form.querySelector('#btn-add-menu-item')?.addEventListener('click', () => {
     draftItems.push({ ...defaultFirstItem });
     renderRecipeRows();
+  });
+
+  form.querySelector('#btn-quick-add-ing-menu')?.addEventListener('click', () => {
+    openQuickAddIngredientModal({
+      existingCount: ingredientsMap.size,
+      onCreated: (newIng) => {
+        ingredientsMap.set(newIng.id, newIng);
+        sortedIngredients.push(newIng);
+        sortedIngredients.sort((a, b) => a.name.localeCompare(b.name, 'id'));
+        const emptyIdx = draftItems.findIndex((it) => !it.refId);
+        if (emptyIdx >= 0) {
+          draftItems[emptyIdx] = { type: 'ingredient', refId: newIng.id, qty: draftItems[emptyIdx].qty || 10 };
+        } else {
+          draftItems.push({ type: 'ingredient', refId: newIng.id, qty: 10 });
+        }
+        renderRecipeRows();
+      },
+    });
   });
 
   // Target mode tabs

@@ -1,11 +1,11 @@
 /**
- * LabaSaji Service Worker (labasaji-v18)
+ * LabaSaji Service Worker (labasaji-v19)
  * Full Local-First Offline PWA:
  * - /api/*, /admin.html, /js/admin.js, /panduan-aktivasi.html are strictly Network-Only.
  * - All app shell assets (including local Tailwind, Lucide, Poppins woff2, icons) are precached.
  */
 
-const CACHE_NAME = 'labasaji-v18';
+const CACHE_NAME = 'labasaji-v19';
 
 const NETWORK_ONLY_PATHS = [
   '/admin.html',
@@ -38,6 +38,7 @@ const APP_SHELL_ASSETS = [
   './js/router.js',
   './js/presets.js',
   './js/hppEngine.js',
+  './js/ingredientCatalog.js',
   './js/opsEngine.js',
   './js/simEngine.js',
   './js/pinAuth.js',
