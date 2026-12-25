@@ -48,3 +48,7 @@ ALTER TABLE public.license_devices ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.licenses FROM anon, authenticated;
 REVOKE ALL ON TABLE public.license_devices FROM anon, authenticated;
+
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT ALL ON TABLE public.licenses TO service_role;
+GRANT ALL ON TABLE public.license_devices TO service_role;
