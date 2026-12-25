@@ -78,11 +78,12 @@ module.exports = async function handler(req, res) {
     if (String(err.message || '').includes('SERVER_CONFIG_MISSING')) {
       hint = 'Env var SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum terpasang di Vercel.';
     } else if (err.status === 401 || err.status === 403) {
-      hint = `Supabase menolak kunci (HTTP ${err.status}). Pastikan SUPABASE_SERVICE_ROLE_KEY memakai service_role / sb_secret key yang benar.`;
+      const detail = String(err.message || '').slice(0, 140);
+      hint = `Supabase menolak kunci (HTTP ${err.status}${detail ? `: ${detail}` : ''}).`;
     } else if (err.status === 404) {
       hint = 'Tabel licenses belum ditemukan (HTTP 404). Pastikan schema.sql sudah dijalankan di project Supabase yang sama.';
     } else if (err.status) {
-      hint = `Supabase HTTP ${err.status}: ${String(err.message || '').slice(0, 120)}`;
+      hint = `Supabase HTTP ${err.status}: ${String(err.message || '').slice(0, 140)}`;
     }
     return sendJson(res, 500, {
       ok: false,
