@@ -11,6 +11,7 @@ import { openMenuMatrixModal } from './menuMatrix.js';
 import { openMonthlyReportModal } from '../reports.js';
 import { openDailyClosingModal } from '../storeExtras.js';
 import { mountLivingKitchenHeader } from '../livingHeader.js';
+import { mountExecutiveAnalyticsRow } from '../analyticsCharts.js';
 import {
   animateNumber,
   applyBentoStagger,
@@ -1009,6 +1010,9 @@ export async function renderDashboardView(container, { period, navigate, onDataC
           ${buildAmplopLiquidTubes(d.envelopes)}
         </article>
 
+        <!-- ROW 2B (EXECUTIVE ANALYTICS): 7 col Trend Omzet & Profit + 5 col Peak Hours -->
+        <div id="dash-executive-analytics-mount" data-bento-tile class="col-span-2 lg:col-span-12"></div>
+
         ${
           marginFixes.length > 0
             ? `
@@ -1266,6 +1270,11 @@ export async function renderDashboardView(container, { period, navigate, onDataC
     settings,
     transactions,
     navigate,
+  });
+
+  // Mount Executive Analytics Row (7/30D Trend SVG + Peak Hours)
+  mountExecutiveAnalyticsRow(container.querySelector('#dash-executive-analytics-mount'), {
+    transactions,
   });
 
   // Global Motion Engine: Staggered Bento Entrance, Odometer, ScaleX Bars, Donut, Radar Spider, Liquid Tubes

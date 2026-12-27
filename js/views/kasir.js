@@ -11,6 +11,7 @@ import { renderKasirPosTab } from './kasirPos.js';
 import { renderKasirPengeluaranTab } from './kasirPengeluaran.js';
 import { renderKasirKasbonTab } from './kasirKasbon.js';
 import { renderKasirAmplopTab } from './kasirAmplop.js';
+import { mountKasirShiftBar } from './kasirShift.js';
 import { openDailyClosingModal } from '../storeExtras.js';
 import { refreshIcons } from '../utils.js';
 
@@ -135,12 +136,21 @@ export async function renderKasirView(container, { period, navigate, onDataChang
         </div>
       </div>
 
+      <!-- Shift Kasir Bar (visible in POS & Cashier Locked Mode, zero HPP/profit exposed) -->
+      ${activeKasirSubTab === 'pos' || locked ? '<div id="kasir-shift-bar-mount"></div>' : ''}
+
       <!-- Active Sub-Tab Content -->
       <div id="kasir-subtab-content"></div>
     </div>
   `;
 
   refreshIcons();
+
+  if (activeKasirSubTab === 'pos' || locked) {
+    mountKasirShiftBar(container.querySelector('#kasir-shift-bar-mount'), {
+      isLocked: locked,
+    });
+  }
 
   const subContentEl = container.querySelector('#kasir-subtab-content');
 

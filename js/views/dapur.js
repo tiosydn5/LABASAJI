@@ -7,13 +7,15 @@ import { getAll } from '../db.js';
 import { renderBahanTab } from './dapurBahan.js';
 import { renderSubResepTab } from './dapurSubResep.js';
 import { renderMenuTab } from './dapurMenu.js';
+import { renderOpnameWasteTab } from './dapurOpname.js';
+import { getMonthlyWasteSummary } from '../proOps.js';
 import { initSlidingPillGroup, applyBentoStagger } from '../motionEngine.js';
 import { refreshIcons } from '../utils.js';
 
 let activeSubTab = 'bahan';
 
 export function setDapurSubTab(subTab) {
-  if (['bahan', 'subresep', 'menu'].includes(subTab)) {
+  if (['bahan', 'subresep', 'menu', 'opname'].includes(subTab)) {
     activeSubTab = subTab;
   }
 }
@@ -24,11 +26,13 @@ export async function renderDapurView(container, { onDataChanged, onOpenUpgrade 
     getAll('subRecipes'),
     getAll('menus'),
   ]);
+  const wasteMonthly = getMonthlyWasteSummary();
 
   const tabs = [
     { id: 'bahan', label: 'Bahan Baku', count: ingredients.length },
     { id: 'subresep', label: 'Sub-Resep', count: subRecipes.length },
     { id: 'menu', label: 'Menu & Harga Ojol', count: menus.length },
+    { id: 'opname', label: 'Stok & Waste', count: wasteMonthly.monthlyLogs.length },
   ];
 
   container.innerHTML = `
@@ -40,7 +44,7 @@ export async function renderDapurView(container, { onDataChanged, onOpenUpgrade 
             Dapur &amp; Kalkulator HPP
           </h1>
           <p class="text-[13px] text-inkMuted mt-0.5">
-            Kelola bahan baku, sub-resep batch, HPP menu, dan harga jual aman untuk Offline &amp; Ojol.
+            Kelola bahan baku, sub-resep batch, HPP menu, harga Ojol, serta Stock Opname &amp; Waste dapur.
           </p>
         </div>
 
@@ -110,6 +114,8 @@ export async function renderDapurView(container, { onDataChanged, onOpenUpgrade 
       onSwitchSubTab: handleSwitchSubTab,
       onOpenUpgrade,
     });
+  } else if (activeSubTab === 'opname') {
+    await renderOpnameWasteTab(subContentEl, { onMutated: handleMutated });
   } else {
     await renderMenuTab(subContentEl, {
       onMutated: handleMutated,

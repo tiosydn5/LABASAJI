@@ -121,6 +121,14 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
 
   let draftItems = initial.items;
   let draftPrices = { ...initial.prices };
+  let draftVariants = Array.isArray(existing?.variants)
+    ? existing.variants.map((v) => ({
+        id: v.id || generateId('var'),
+        name: String(v.name || ''),
+        extraPrice: Math.max(0, safeNum(v.extraPrice, 0)),
+        extraHpp: Math.max(0, safeNum(v.extraHpp, 0)),
+      }))
+    : [];
   // For brand new menus, auto-apply suggested prices until user manually edits a price field
   const manuallyOverridden = new Set(isEdit ? CHANNEL_ORDER : []);
   let targetMode = 'percent'; // 'percent' (% of HPP) or 'rp' (flat Rp/portion)
@@ -312,6 +320,21 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
             <p class="text-[11px] text-inkMuted leading-relaxed">
               Tarif bawaan adalah estimasi awal dan dapat berbeda sesuai kontrak merchant, PPN, atau program promo masing-masing platform. Sesuaikan di Pengaturan agar hitungan akurat.
             </p>
+          </div>
+
+          <!-- 4. Varian / Topping / Add-on (Opsional untuk Kasir POS) -->
+          <div class="p-4 rounded-[14px] border border-borderDefault bg-subtle/40 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-[13.5px] font-semibold text-ink">Varian / Topping / Add-on (Opsional)</h3>
+                <p class="text-[11.5px] text-inkMuted">Contoh: Large (+Rp 4.000), Extra Keju (+Rp 3.000), atau Level Pedas (+Rp 0). Muncul otomatis di Kasir POS.</p>
+              </div>
+              <button type="button" id="btn-add-menu-variant" class="ls-btn-secondary !min-h-[34px] text-[12px] px-3 shrink-0">
+                <i data-lucide="plus" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+                <span>Tambah Varian</span>
+              </button>
+            </div>
+            <div id="menu-variants-list" class="space-y-2"></div>
           </div>
 
           <div class="pt-3 border-t border-borderDefault flex items-center justify-end gap-2.5">
@@ -624,6 +647,98 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
     showToast('Harga saran diterapkan ke semua channel.');
   });
 
+  const variantsListEl = form.querySelector('#menu-variants-list');
+  function renderVariantRows() {
+    if (!variantsListEl) return;
+    if (draftVariants.length === 0) {
+      variantsListEl.innerHTML = `<p class="text-[12px] text-inkMuted">Belum ada varian. Klik <strong>Tambah Varian</strong> jika menu ini punya pilihan ukuran, level pedas, atau topping.</p>`;
+      return;
+    }
+    variantsListEl.innerHTML = draftVariants
+      .map(
+        (v, idx) => `
+          <div class="p-2.5 rounded-[10px] border border-borderDefault bg-surface grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+            <div class="sm:col-span-5">
+              <input
+                type="text"
+                data-var-name="${idx}"
+                value="${escapeHtml(v.name)}"
+                maxlength="40"
+                placeholder="Nama varian (cth: Large / Extra Keju)"
+                class="ls-input !min-h-[36px] text-[12.5px]"
+              />
+            </div>
+            <div class="sm:col-span-3">
+              <input
+                type="number"
+                min="0"
+                step="500"
+                data-var-price="${idx}"
+                value="${v.extraPrice}"
+                placeholder="+Harga (Rp)"
+                title="Tambahan Harga Jual (Rp)"
+                class="ls-input !min-h-[36px] text-[12.5px] tabular-nums"
+              />
+            </div>
+            <div class="sm:col-span-3">
+              <input
+                type="number"
+                min="0"
+                step="100"
+                data-var-hpp="${idx}"
+                value="${v.extraHpp}"
+                placeholder="+HPP (Rp)"
+                title="Tambahan HPP Bahan (Rp)"
+                class="ls-input !min-h-[36px] text-[12.5px] tabular-nums"
+              />
+            </div>
+            <div class="sm:col-span-1 flex justify-end">
+              <button
+                type="button"
+                data-var-del="${idx}"
+                class="w-8 h-8 rounded-[8px] text-inkMuted hover:bg-dangerSoft hover:text-danger flex items-center justify-center"
+                title="Hapus varian"
+                aria-label="Hapus varian"
+              >
+                <i data-lucide="trash-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+        `
+      )
+      .join('');
+
+    refreshIcons();
+
+    variantsListEl.querySelectorAll('[data-var-name]').forEach((inp) => {
+      inp.addEventListener('input', (e) => {
+        draftVariants[Number(inp.dataset.varName)].name = e.target.value;
+      });
+    });
+    variantsListEl.querySelectorAll('[data-var-price]').forEach((inp) => {
+      inp.addEventListener('input', (e) => {
+        draftVariants[Number(inp.dataset.varPrice)].extraPrice = Math.max(0, safeNum(e.target.value, 0));
+      });
+    });
+    variantsListEl.querySelectorAll('[data-var-hpp]').forEach((inp) => {
+      inp.addEventListener('input', (e) => {
+        draftVariants[Number(inp.dataset.varHpp)].extraHpp = Math.max(0, safeNum(e.target.value, 0));
+      });
+    });
+    variantsListEl.querySelectorAll('[data-var-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        draftVariants.splice(Number(btn.dataset.varDel), 1);
+        renderVariantRows();
+      });
+    });
+  }
+
+  form.querySelector('#btn-add-menu-variant')?.addEventListener('click', () => {
+    draftVariants.push({ id: generateId('var'), name: '', extraPrice: 0, extraHpp: 0 });
+    renderVariantRows();
+  });
+
+  renderVariantRows();
   renderRecipeRows();
   form.querySelector('#menu-name')?.focus();
 
@@ -636,6 +751,14 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
     const packagingCost = Math.max(0, safeNum(fd.get('packagingCost'), 0));
     const overheadCost = Math.max(0, safeNum(fd.get('overheadCost'), 0));
     const validItems = draftItems.filter((i) => i.refId && safeNum(i.qty, 0) > 0);
+    const validVariants = draftVariants
+      .map((v) => ({
+        id: v.id || generateId('var'),
+        name: String(v.name || '').trim(),
+        extraPrice: Math.max(0, Math.round(safeNum(v.extraPrice, 0))),
+        extraHpp: Math.max(0, Math.round(safeNum(v.extraHpp, 0))),
+      }))
+      .filter((v) => v.name.length > 0);
 
     if (!name) {
       showToast('Nama menu tidak boleh kosong.', 'warning');
@@ -658,6 +781,7 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
       category,
       portions,
       items: validItems,
+      variants: validVariants,
       packagingCost,
       overheadCost,
       hpp: hppCalc.hpp,

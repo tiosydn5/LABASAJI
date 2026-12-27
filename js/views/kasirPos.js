@@ -13,6 +13,7 @@ import {
 } from '../opsEngine.js';
 import { safeNum } from '../hppEngine.js';
 import { getStoredQrisImage, openQrisPopupModal } from '../storeExtras.js';
+import { printThermalReceipt } from '../proOps.js';
 import {
   escapeHtml,
   formatRupiah,
@@ -43,7 +44,7 @@ const posState = {
   channel: 'offline',
   search: '',
   category: 'all',
-  cart: [], // [{ menuId, qty }]
+  cart: [], // [{ key, menuId, variantId?, variantName?, extraPrice?, extraHpp?, qty }]
   paymentMethod: 'Tunai',
   cashReceived: '',
   customerName: '',
@@ -104,12 +105,17 @@ function resolveCartItems(menusMap) {
     .map((entry) => {
       const menu = menusMap.get(entry.menuId);
       if (!menu || entry.qty <= 0) return null;
+      const extraPrice = Math.max(0, safeNum(entry.extraPrice, 0));
+      const extraHpp = Math.max(0, safeNum(entry.extraHpp, 0));
+      const variantName = entry.variantName ? String(entry.variantName) : '';
       return {
+        key: entry.key || entry.menuId,
         menuId: menu.id,
-        name: menu.name,
+        name: variantName ? `${menu.name} (${variantName})` : menu.name,
+        variantName,
         qty: entry.qty,
-        price: getMenuPriceForChannel(menu, posState.channel),
-        hpp: Math.round(safeNum(menu.hpp, 0)),
+        price: getMenuPriceForChannel(menu, posState.channel) + extraPrice,
+        hpp: Math.round(safeNum(menu.hpp, 0) + extraHpp),
       };
     })
     .filter(Boolean);
@@ -201,6 +207,20 @@ export function showNotaModal(tx, settings, { title = 'Transaksi Berhasil Disimp
               <span>Salin Teks Nota</span>
             </button>
           </div>
+
+          <div class="pt-2.5 border-t border-borderDefault flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11.5px] font-medium text-inkMuted">Cetak Printer Kasir Thermal:</span>
+            <div class="flex items-center gap-2">
+              <button type="button" data-print-thermal="58mm" class="ls-btn-secondary !min-h-[34px] text-[12px] px-3">
+                <i data-lucide="printer" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+                <span>Struk 58mm</span>
+              </button>
+              <button type="button" data-print-thermal="80mm" class="ls-btn-secondary !min-h-[34px] text-[12px] px-3">
+                <i data-lucide="printer" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+                <span>Struk 80mm</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     `
@@ -214,6 +234,12 @@ export function showNotaModal(tx, settings, { title = 'Transaksi Berhasil Disimp
     } catch {
       showToast('Gagal menyalin teks nota.', 'warning');
     }
+  });
+  modal.querySelectorAll('[data-print-thermal]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const paperWidth = btn.dataset.printThermal === '80mm' ? '80mm' : '58mm';
+      printThermalReceipt(tx, settings, { paperWidth });
+    });
   });
 }
 
@@ -292,11 +318,11 @@ function renderCartPanelHtml(resolvedCart, financials, settings, { prefix = 'des
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
                   <div class="inline-flex items-center rounded-[10px] border border-borderDefault bg-surface">
-                    <button type="button" data-cart-dec="${escapeHtml(item.menuId)}" class="w-8 h-8 flex items-center justify-center text-inkSecondary hover:bg-subtle rounded-l-[10px]" aria-label="Kurangi jumlah">
+                    <button type="button" data-cart-dec="${escapeHtml(item.key)}" class="w-8 h-8 flex items-center justify-center text-inkSecondary hover:bg-subtle rounded-l-[10px]" aria-label="Kurangi jumlah">
                       <i data-lucide="minus" class="w-3.5 h-3.5" aria-hidden="true"></i>
                     </button>
                     <span class="w-7 text-center text-[13px] font-semibold text-ink tabular-nums">${item.qty}</span>
-                    <button type="button" data-cart-inc="${escapeHtml(item.menuId)}" class="w-8 h-8 flex items-center justify-center text-brand hover:bg-brandSoft rounded-r-[10px]" aria-label="Tambah jumlah">
+                    <button type="button" data-cart-inc="${escapeHtml(item.key)}" class="w-8 h-8 flex items-center justify-center text-brand hover:bg-brandSoft rounded-r-[10px]" aria-label="Tambah jumlah">
                       <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
                     </button>
                   </div>
@@ -494,7 +520,10 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
     .sort((a, b) => new Date(b.date) - new Date(a.date))
     .slice(0, 10);
 
-  const cartQtyMap = new Map(resolvedCart.map((c) => [c.menuId, c.qty]));
+  const cartQtyMap = new Map();
+  resolvedCart.forEach((c) => {
+    cartQtyMap.set(c.menuId, (cartQtyMap.get(c.menuId) || 0) + c.qty);
+  });
   const popMenuId = posState.lastAddedMenuId;
   const bumpCart = posState.shouldBumpCart;
   posState.lastAddedMenuId = null;
@@ -730,10 +759,12 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
 
     rootEl.querySelectorAll('[data-cart-inc]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const id = btn.dataset.cartInc;
-        const found = posState.cart.find((c) => c.menuId === id);
-        if (found) found.qty += 1;
-        posState.lastAddedMenuId = id;
+        const key = btn.dataset.cartInc;
+        const found = posState.cart.find((c) => (c.key || c.menuId) === key);
+        if (found) {
+          found.qty += 1;
+          posState.lastAddedMenuId = found.menuId;
+        }
         posState.shouldBumpCart = true;
         if (isMobileDrawer) {
           renderMobileDrawer();
@@ -744,8 +775,8 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
 
     rootEl.querySelectorAll('[data-cart-dec]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const id = btn.dataset.cartDec;
-        const idx = posState.cart.findIndex((c) => c.menuId === id);
+        const key = btn.dataset.cartDec;
+        const idx = posState.cart.findIndex((c) => (c.key || c.menuId) === key);
         if (idx >= 0) {
           posState.cart[idx].qty -= 1;
           if (posState.cart[idx].qty <= 0) posState.cart.splice(idx, 1);
@@ -943,16 +974,95 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
     if (navigate) navigate('dapur');
   });
 
-  // Add menu to cart
+  const addCartItem = (menuId, variant = null) => {
+    const key = variant ? `${menuId}::${variant.id}` : menuId;
+    const found = posState.cart.find((c) => (c.key || c.menuId) === key);
+    if (found) {
+      found.qty += 1;
+    } else {
+      posState.cart.push({
+        key,
+        menuId,
+        variantId: variant?.id || null,
+        variantName: variant?.name || '',
+        extraPrice: variant ? Math.max(0, safeNum(variant.extraPrice, 0)) : 0,
+        extraHpp: variant ? Math.max(0, safeNum(variant.extraHpp, 0)) : 0,
+        qty: 1,
+      });
+    }
+    posState.lastAddedMenuId = menuId;
+    posState.shouldBumpCart = true;
+    rerender();
+  };
+
+  // Add menu to cart (opens quick variant picker if menu has variants)
   container.querySelectorAll('[data-pos-add]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const menuId = btn.dataset.posAdd;
-      const found = posState.cart.find((c) => c.menuId === menuId);
-      if (found) found.qty += 1;
-      else posState.cart.push({ menuId, qty: 1 });
-      posState.lastAddedMenuId = menuId;
-      posState.shouldBumpCart = true;
-      rerender();
+      const menu = menusMap.get(menuId);
+      const variants = Array.isArray(menu?.variants) ? menu.variants.filter((v) => v?.name) : [];
+
+      if (variants.length === 0) {
+        addCartItem(menuId, null);
+        return;
+      }
+
+      const basePrice = getMenuPriceForChannel(menu, posState.channel);
+      const pickerModal = openPosModal(
+        'pos-variant-picker-modal',
+        `
+          <div class="ls-bento-tile ls-sheet-slide-up w-[94vw] sm:w-full max-w-sm overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-borderDefault flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-brand">Pilih Varian / Topping</p>
+                <h3 class="text-[15px] font-semibold text-ink truncate">${escapeHtml(menu.name)}</h3>
+              </div>
+              <button type="button" data-close-var-picker class="w-9 h-9 rounded-[10px] text-inkMuted hover:bg-subtle flex items-center justify-center shrink-0" aria-label="Tutup">
+                <i data-lucide="x" class="w-4 h-4" aria-hidden="true"></i>
+              </button>
+            </div>
+            <div class="p-4 space-y-2 max-h-[65vh] overflow-y-auto">
+              <button
+                type="button"
+                data-pick-variant="base"
+                class="w-full p-3 rounded-[12px] border border-borderDefault bg-surface hover:border-brand hover:bg-brandSoft/40 flex items-center justify-between gap-2 text-left transition-colors"
+              >
+                <span class="text-[13px] font-semibold text-ink">Standar (Tanpa Tambahan)</span>
+                <span class="text-[13px] font-bold text-brand tabular-nums">${formatRupiah(basePrice)}</span>
+              </button>
+              ${variants
+                .map(
+                  (v) => `
+                    <button
+                      type="button"
+                      data-pick-variant="${escapeHtml(v.id)}"
+                      class="w-full p-3 rounded-[12px] border border-borderDefault bg-surface hover:border-brand hover:bg-brandSoft/40 flex items-center justify-between gap-2 text-left transition-colors"
+                    >
+                      <div class="min-w-0">
+                        <p class="text-[13px] font-semibold text-ink truncate">${escapeHtml(v.name)}</p>
+                        ${v.extraPrice > 0 ? `<p class="text-[11px] text-inkMuted tabular-nums">+${formatRupiah(v.extraPrice)}</p>` : ''}
+                      </div>
+                      <span class="text-[13px] font-bold text-brand tabular-nums shrink-0">${formatRupiah(basePrice + safeNum(v.extraPrice, 0))}</span>
+                    </button>
+                  `
+                )
+                .join('')}
+            </div>
+          </div>
+        `
+      );
+
+      pickerModal.querySelector('[data-close-var-picker]')?.addEventListener('click', () => {
+        closePosModal('pos-variant-picker-modal');
+      });
+      pickerModal.querySelectorAll('[data-pick-variant]').forEach((vBtn) => {
+        vBtn.addEventListener('click', () => {
+          const vId = vBtn.dataset.pickVariant;
+          const chosen = vId === 'base' ? null : variants.find((v) => v.id === vId) || null;
+          closePosModal('pos-variant-picker-modal');
+          addCartItem(menuId, chosen);
+        });
+      });
     });
   });
 
