@@ -62,6 +62,59 @@ export function simulatePromo({ menu, channelKey = 'offline', promoType = 'perce
 }
 
 /**
+ * 1B. Generator Harga Coret / Promo Ojol Anti-Boncos:
+ * Computes the safe display (strikethrough) price so that AFTER applying a promo badge
+ * discount (e.g. 30% off) AND channel commission + fixed fee, the merchant still keeps
+ * their exact target net profit per portion.
+ */
+export function calculateStrikeThroughPrice({
+  menu,
+  channelKey = 'gofood',
+  discountPercent = 30,
+  targetProfitRp = 6000,
+  roundingStep = 500,
+  settings,
+}) {
+  const hpp = Math.max(0, safeNum(menu?.hpp, 0));
+  const channel = getChannelConfig(settings, channelKey);
+  const commDecimal = Math.min(0.95, Math.max(0, safeNum(channel?.commissionPercent, 0) / 100));
+  const fixedFee = Math.max(0, safeNum(channel?.fixedFee, 0));
+
+  const pct = Math.min(75, Math.max(5, safeNum(discountPercent, 30)));
+  const discDecimal = pct / 100;
+  const targetProfit = Math.max(0, Math.round(safeNum(targetProfitRp, 0)));
+  const step = Math.max(0, safeNum(roundingStep, 500));
+
+  // Step 1: Required effective selling price AFTER discount
+  const rawAfterDiscount = 1 - commDecimal > 0.05 ? (hpp + targetProfit + fixedFee) / (1 - commDecimal) : 0;
+  // Step 2: Required display (strikethrough) price BEFORE discount
+  const rawDisplayPrice = 1 - discDecimal > 0.05 ? rawAfterDiscount / (1 - discDecimal) : 0;
+  const displayPrice =
+    step > 0 ? Math.ceil(rawDisplayPrice / step) * step : Math.ceil(rawDisplayPrice);
+
+  const discountRp = Math.round(displayPrice * discDecimal);
+  const finalCustomerPrice = Math.max(0, displayPrice - discountRp);
+  const channelFee = finalCustomerPrice > 0 ? Math.round(finalCustomerPrice * commDecimal + fixedFee) : 0;
+  const netProfit = finalCustomerPrice - channelFee - hpp;
+  const marginPercent = finalCustomerPrice > 0 ? (netProfit / finalCustomerPrice) * 100 : 0;
+  const status = getMarginStatus(marginPercent);
+
+  return {
+    hpp,
+    discountPercent: pct,
+    targetProfit,
+    displayPrice,
+    discountRp,
+    finalCustomerPrice,
+    channelFee,
+    netProfit,
+    marginPercent,
+    status,
+    statusLabel: status === 'sehat' ? 'Aman' : status === 'waspada' ? 'Tipis' : 'Boncos',
+  };
+}
+
+/**
  * 2. Simulate Bundling Package (2-4 menus) on a chosen sales channel.
  */
 export function simulateBundling({ selectedMenus = [], channelKey = 'offline', bundlePrice = 0, settings }) {

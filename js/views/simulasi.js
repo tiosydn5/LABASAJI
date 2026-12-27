@@ -11,6 +11,7 @@
 import { getAll, getSettings, put } from '../db.js';
 import {
   simulatePromo,
+  calculateStrikeThroughPrice,
   simulateBundling,
   calculateBepAndTarget,
 } from '../simEngine.js';
@@ -27,6 +28,7 @@ import {
   getChannelLabel,
   getMarginBadgeMeta,
   calculateMenuMargin,
+  copyTextToClipboard,
   showToast,
   refreshIcons,
   buildMenuThumbnailSvg,
@@ -43,8 +45,10 @@ const CHANNEL_ORDER = ['offline', 'gofood', 'grabfood', 'shopeefood'];
 const promoState = {
   menuId: '',
   channelKey: 'gofood',
-  promoType: 'percent', // 'percent' | 'rp' | 'bogo'
+  promoType: 'percent', // 'percent' | 'rp' | 'bogo' | 'strikethrough'
   promoValue: 20,
+  strikeDiscountPct: 30,
+  targetProfitRp: 6000,
 };
 
 const bundlingState = {
@@ -93,19 +97,32 @@ function renderPromoSubTab(container, { menus, settings }) {
     settings,
   });
 
-  const statusMeta = getMarginBadgeMeta(sim.status);
+  const isStrikeMode = promoState.promoType === 'strikethrough';
+  const strikeSim = isStrikeMode
+    ? calculateStrikeThroughPrice({
+        menu,
+        channelKey: promoState.channelKey,
+        discountPercent: promoState.strikeDiscountPct,
+        targetProfitRp: promoState.targetProfitRp,
+        settings,
+      })
+    : null;
+
+  const statusMeta = getMarginBadgeMeta(isStrikeMode ? strikeSim.status : sim.status);
   const sliderMax = promoState.promoType === 'percent' ? 80 : Math.max(1000, sim.normalPrice);
   const sliderVal = Math.min(sliderMax, Math.max(0, safeNum(promoState.promoValue, 0)));
-  const initialBarRatio = sim.promoMargin <= 0 ? 0.04 : Math.max(0.06, Math.min(1, sim.promoMargin / 65));
-  const initialBarColor = sim.status === 'sehat' ? 'bg-brand' : sim.status === 'waspada' ? 'bg-warn' : 'bg-danger';
+  const activeMarginForBar = isStrikeMode ? strikeSim.marginPercent : sim.promoMargin;
+  const activeStatusForBar = isStrikeMode ? strikeSim.status : sim.status;
+  const initialBarRatio = activeMarginForBar <= 0 ? 0.04 : Math.max(0.06, Math.min(1, activeMarginForBar / 65));
+  const initialBarColor = activeStatusForBar === 'sehat' ? 'bg-brand' : activeStatusForBar === 'waspada' ? 'bg-warn' : 'bg-danger';
 
   container.innerHTML = `
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
       <!-- Left: Controls (Bento Split Panel) -->
       <section class="ls-bento-tile p-5 lg:col-span-5 space-y-4">
         <div>
-          <h2 class="text-[15px] font-semibold text-ink">Uji Promo &amp; Diskon Sebelum Tayang</h2>
-          <p class="text-[12px] text-inkMuted mt-0.5">Pastikan diskon Ojol atau promo Buy 1 Get 1 tidak membuat Anda rugi.</p>
+          <h2 class="text-[15px] font-semibold text-ink">Uji Promo &amp; Generator Harga Coret Ojol</h2>
+          <p class="text-[12px] text-inkMuted mt-0.5">Uji diskon sebelum tayang atau hitung harga coret agar promo Ojol tetap cuan.</p>
         </div>
 
         <div>
@@ -139,11 +156,12 @@ function renderPromoSubTab(container, { menus, settings }) {
 
         <div>
           <label class="block text-[12px] font-medium text-inkSecondary mb-1.5">Skema Promo</label>
-          <div class="grid grid-cols-3 gap-1.5">
+          <div class="grid grid-cols-2 gap-1.5">
             ${[
               { id: 'percent', label: 'Diskon %' },
               { id: 'rp', label: 'Potongan Rp' },
               { id: 'bogo', label: 'Buy 1 Get 1' },
+              { id: 'strikethrough', label: 'Harga Coret Ojol' },
             ]
               .map(
                 (t) => `
@@ -165,43 +183,96 @@ function renderPromoSubTab(container, { menus, settings }) {
         </div>
 
         ${
-          promoState.promoType !== 'bogo'
+          isStrikeMode
             ? `
-              <div class="space-y-2.5">
-                <div class="flex items-center justify-between gap-2">
-                  <label for="sim-promo-val" class="text-[12px] font-medium text-inkSecondary">
-                    ${promoState.promoType === 'percent' ? 'Besar Diskon (%)' : 'Nominal Potongan (Rp)'}
-                  </label>
-                  <span id="sim-promo-slider-label" class="text-[12px] font-semibold text-brand tabular-nums">
-                    ${promoState.promoType === 'percent' ? `${sliderVal}%` : formatRupiah(sliderVal)}
-                  </span>
+              <div class="space-y-3 pt-1">
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <label for="sim-strike-pct" class="text-[12px] font-medium text-inkSecondary">Badge Diskon yang Dipasang (%)</label>
+                    <span id="sim-strike-pct-lbl" class="text-[12px] font-semibold text-brand tabular-nums">${promoState.strikeDiscountPct}%</span>
+                  </div>
+                  <input
+                    id="sim-strike-slider"
+                    type="range"
+                    min="5"
+                    max="70"
+                    step="5"
+                    value="${promoState.strikeDiscountPct}"
+                    class="w-full accent-brand cursor-pointer h-2 rounded-lg bg-subtle"
+                    aria-label="Geser persentase diskon coret"
+                  />
+                  <input
+                    id="sim-strike-pct"
+                    type="number"
+                    min="5"
+                    max="75"
+                    step="5"
+                    value="${promoState.strikeDiscountPct}"
+                    class="ls-input tabular-nums"
+                  />
                 </div>
-                <input
-                  id="sim-promo-slider"
-                  type="range"
-                  min="0"
-                  max="${sliderMax}"
-                  step="${promoState.promoType === 'percent' ? 1 : 500}"
-                  value="${sliderVal}"
-                  class="w-full accent-brand cursor-pointer h-2 rounded-lg bg-subtle"
-                  aria-label="Geser nilai promo"
-                />
-                <input
-                  id="sim-promo-val"
-                  type="number"
-                  min="0"
-                  max="${promoState.promoType === 'percent' ? 100 : sim.normalPrice}"
-                  step="${promoState.promoType === 'percent' ? 5 : 500}"
-                  value="${promoState.promoValue}"
-                  class="ls-input tabular-nums"
-                />
+
+                <div class="space-y-1.5">
+                  <label for="sim-strike-profit" class="block text-[12px] font-medium text-inkSecondary">Target Profit Bersih Anda (Rp / porsi)</label>
+                  <input
+                    id="sim-strike-profit"
+                    type="number"
+                    min="0"
+                    step="500"
+                    value="${promoState.targetProfitRp}"
+                    class="ls-input tabular-nums font-semibold"
+                  />
+                  <div class="flex flex-wrap gap-1.5 pt-0.5">
+                    ${[5000, 8000, 10000, 12000]
+                      .map(
+                        (v) => `
+                          <button type="button" data-strike-preset-profit="${v}" class="px-2.5 py-1 rounded-full text-[11px] font-medium border border-borderDefault bg-subtle/60 hover:bg-brandSoft hover:text-brand hover:border-brand transition-colors tabular-nums">
+                            ${formatRupiah(v)}
+                          </button>
+                        `
+                      )
+                      .join('')}
+                  </div>
+                </div>
               </div>
             `
-            : `
-              <div class="p-3 rounded-[12px] bg-subtle border border-borderDefault text-[12px] text-inkSecondary">
-                <strong>Skema Buy 1 Get 1:</strong> Pelanggan membayar 1 porsi (${formatRupiah(sim.normalPrice)}) dan menerima 2 porsi (2&times; HPP = <strong class="tabular-nums">${formatRupiah(sim.effectiveHpp)}</strong>).
-              </div>
-            `
+            : promoState.promoType !== 'bogo'
+              ? `
+                <div class="space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <label for="sim-promo-val" class="text-[12px] font-medium text-inkSecondary">
+                      ${promoState.promoType === 'percent' ? 'Besar Diskon (%)' : 'Nominal Potongan (Rp)'}
+                    </label>
+                    <span id="sim-promo-slider-label" class="text-[12px] font-semibold text-brand tabular-nums">
+                      ${promoState.promoType === 'percent' ? `${sliderVal}%` : formatRupiah(sliderVal)}
+                    </span>
+                  </div>
+                  <input
+                    id="sim-promo-slider"
+                    type="range"
+                    min="0"
+                    max="${sliderMax}"
+                    step="${promoState.promoType === 'percent' ? 1 : 500}"
+                    value="${sliderVal}"
+                    class="w-full accent-brand cursor-pointer h-2 rounded-lg bg-subtle"
+                    aria-label="Geser nilai promo"
+                  />
+                  <input
+                    id="sim-promo-val"
+                    type="number"
+                    min="0"
+                    max="${promoState.promoType === 'percent' ? 100 : sim.normalPrice}"
+                    step="${promoState.promoType === 'percent' ? 5 : 500}"
+                    value="${promoState.promoValue}"
+                    class="ls-input tabular-nums"
+                  />
+                </div>
+              `
+              : `
+                <div class="p-3 rounded-[12px] bg-subtle border border-borderDefault text-[12px] text-inkSecondary">
+                  <strong>Skema Buy 1 Get 1:</strong> Pelanggan membayar 1 porsi (${formatRupiah(sim.normalPrice)}) dan menerima 2 porsi (2&times; HPP = <strong class="tabular-nums">${formatRupiah(sim.effectiveHpp)}</strong>).
+                </div>
+              `
         }
       </section>
 
@@ -211,87 +282,140 @@ function renderPromoSubTab(container, { menus, settings }) {
           <div class="flex items-center gap-3 min-w-0">
             ${buildMenuThumbnailSvg(menu)}
             <div class="min-w-0">
-              <p class="text-[12px] font-medium text-inkMuted">Hasil Simulasi Promo (${escapeHtml(getChannelLabel(promoState.channelKey))})</p>
+              <p class="text-[12px] font-medium text-inkMuted">
+                ${isStrikeMode ? `Rekomendasi Harga Coret (${escapeHtml(getChannelLabel(promoState.channelKey))})` : `Hasil Simulasi Promo (${escapeHtml(getChannelLabel(promoState.channelKey))})`}
+              </p>
               <h3 class="text-[17px] font-semibold text-ink mt-0.5 truncate">${escapeHtml(menu.name)}</h3>
             </div>
           </div>
           <span id="sim-res-badge" class="${statusMeta.pillClass} !text-[12px] !px-3 !py-1 tabular-nums ls-kinetic-val">
-            Status: ${sim.statusLabel} (${formatPercent(sim.promoMargin)})
+            Status: ${isStrikeMode ? strikeSim.statusLabel : sim.statusLabel} (${formatPercent(activeMarginForBar)})
           </span>
         </div>
 
         <!-- Live Margin Bar -->
         <div class="space-y-1.5">
           <div class="flex items-center justify-between text-[11px] text-inkMuted">
-            <span>Indikator Kesehatan Margin Promo</span>
-            <span id="sim-res-margin-txt" class="font-semibold text-ink tabular-nums">${formatPercent(sim.promoMargin)}</span>
+            <span>Indikator Kesehatan Margin ${isStrikeMode ? 'Setelah Diskon Coret' : 'Promo'}</span>
+            <span id="sim-res-margin-txt" class="font-semibold text-ink tabular-nums">${formatPercent(activeMarginForBar)}</span>
           </div>
           <div class="h-2 w-full rounded-full bg-subtle overflow-hidden" aria-hidden="true">
             <div id="sim-res-bar" data-scale-bar="${initialBarRatio.toFixed(4)}" class="ls-bar-scale-fill h-full w-full rounded-full ${initialBarColor}" style="transform: scaleX(0);"></div>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div class="p-4 rounded-[14px] bg-subtle/60 border border-borderDefault space-y-2 tabular-nums">
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-inkMuted">Kondisi Normal</p>
-            <div class="flex justify-between text-[13px]">
-              <span class="text-inkSecondary">Harga Jual</span>
-              <strong class="text-ink">${formatRupiah(sim.normalPrice)}</strong>
-            </div>
-            <div class="flex justify-between text-[13px]">
-              <span class="text-inkSecondary">HPP / Porsi</span>
-              <span class="text-ink">${formatRupiah(menu.hpp)}</span>
-            </div>
-            <div class="flex justify-between text-[13px]">
-              <span class="text-inkSecondary">Potongan Aplikasi</span>
-              <span class="text-danger">-${formatRupiah(sim.normalChannelFee)}</span>
-            </div>
-            <div class="pt-2 border-t border-borderDefault flex justify-between text-[14px]">
-              <span class="font-semibold text-inkSecondary">Profit Normal</span>
-              <strong class="text-brand">${formatRupiah(sim.normalProfit)} (${formatPercent(sim.normalMargin)})</strong>
-            </div>
-          </div>
+        ${
+          isStrikeMode
+            ? `
+              <!-- Harga Coret Anti-Boncos Highlight Box -->
+              <div class="p-4 rounded-[16px] bg-brandSoft/55 border border-[#A7F3D0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <p class="text-[11px] font-semibold uppercase tracking-wide text-brand">Pasang Harga Etalase (Harga Coret) di ${escapeHtml(getChannelLabel(promoState.channelKey))}</p>
+                  <div class="flex items-baseline gap-2.5 mt-1 flex-wrap">
+                    <span id="sim-strike-display" class="text-[28px] font-bold text-ink tracking-tight tabular-nums">${formatRupiah(strikeSim.displayPrice)}</span>
+                    <span id="sim-strike-badge-off" class="ls-pill ls-pill-boncos tabular-nums">Diskon ${strikeSim.discountPercent}%</span>
+                  </div>
+                  <p class="text-[12px] text-inkSecondary mt-1 tabular-nums">
+                    Pembeli melihat <span class="line-through text-inkMuted" id="sim-strike-old-preview">${formatRupiah(strikeSim.displayPrice)}</span> &rarr; bayar <strong class="text-brand" id="sim-strike-final-preview">${formatRupiah(strikeSim.finalCustomerPrice)}</strong>
+                  </p>
+                </div>
+                <button type="button" id="btn-copy-strike-summary" class="ls-btn-secondary !min-h-[38px] text-[12px] px-3 shrink-0 self-start sm:self-center">
+                  <i data-lucide="copy" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+                  <span>Salin Hitungan</span>
+                </button>
+              </div>
 
-          <div id="sim-res-promo-card" class="p-4 rounded-[14px] border space-y-2 tabular-nums transition-colors duration-200 ${
-            sim.status === 'boncos'
-              ? 'bg-dangerSoft/60 border-[#FECDD3]'
-              : sim.status === 'waspada'
-                ? 'bg-warnSoft/60 border-[#FDE68A]'
-                : 'bg-brandSoft/50 border-[#A7F3D0]'
-          }">
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-inkSecondary">Setelah Promo</p>
-            <div class="flex justify-between text-[13px]">
-              <span class="text-inkSecondary">Harga Promo</span>
-              <strong id="sim-res-price" class="text-ink ls-kinetic-val">${formatRupiah(sim.promoPrice)}</strong>
-            </div>
-            <div class="flex justify-between text-[13px]">
-              <span class="text-inkSecondary">HPP Ditanggung</span>
-              <span id="sim-res-hpp" class="text-ink">${formatRupiah(sim.effectiveHpp)}</span>
-            </div>
-            <div class="flex justify-between text-[13px]">
-              <span class="text-inkSecondary">Potongan Aplikasi</span>
-              <span id="sim-res-fee" class="text-danger ls-kinetic-val">-${formatRupiah(sim.promoChannelFee)}</span>
-            </div>
-            <div class="pt-2 border-t border-borderDefault flex justify-between text-[14px]">
-              <span class="font-semibold text-inkSecondary">Profit Promo</span>
-              <strong id="sim-res-profit" class="ls-kinetic-val ${sim.promoProfit < 0 ? 'text-danger' : sim.status === 'sehat' ? 'text-brand' : 'text-warn'}">
-                ${formatRupiah(sim.promoProfit)} (${formatPercent(sim.promoMargin)})
-              </strong>
-            </div>
-          </div>
-        </div>
+              <div class="p-4 rounded-[14px] bg-subtle/60 border border-borderDefault space-y-2 text-[13px] tabular-nums">
+                <div class="flex justify-between">
+                  <span class="text-inkSecondary">Harga Etalase (Sebelum Diskon)</span>
+                  <strong id="sim-strike-row-display" class="text-ink">${formatRupiah(strikeSim.displayPrice)}</strong>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-inkSecondary">Potongan Promo ke Pembeli (<span id="sim-strike-row-pct">${strikeSim.discountPercent}</span>%)</span>
+                  <span id="sim-strike-row-disc" class="text-warn font-medium">-${formatRupiah(strikeSim.discountRp)}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-inkSecondary">Harga Bayar Pembeli</span>
+                  <strong id="sim-strike-row-final" class="text-ink">${formatRupiah(strikeSim.finalCustomerPrice)}</strong>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-inkSecondary">Potongan Komisi ${escapeHtml(getChannelLabel(promoState.channelKey))}</span>
+                  <span id="sim-strike-row-fee" class="text-danger">-${formatRupiah(strikeSim.channelFee)}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-inkSecondary">HPP / Porsi</span>
+                  <span class="text-ink">-${formatRupiah(strikeSim.hpp)}</span>
+                </div>
+                <div class="pt-2 border-t border-borderDefault flex justify-between text-[15px]">
+                  <span class="font-semibold text-ink">Profit Bersih Riil Anda</span>
+                  <strong id="sim-strike-row-profit" class="text-brand">${formatRupiah(strikeSim.netProfit)} (${formatPercent(strikeSim.marginPercent)})</strong>
+                </div>
+              </div>
+            `
+            : `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="p-4 rounded-[14px] bg-subtle/60 border border-borderDefault space-y-2 tabular-nums">
+                  <p class="text-[11px] font-semibold uppercase tracking-wide text-inkMuted">Kondisi Normal</p>
+                  <div class="flex justify-between text-[13px]">
+                    <span class="text-inkSecondary">Harga Jual</span>
+                    <strong class="text-ink">${formatRupiah(sim.normalPrice)}</strong>
+                  </div>
+                  <div class="flex justify-between text-[13px]">
+                    <span class="text-inkSecondary">HPP / Porsi</span>
+                    <span class="text-ink">${formatRupiah(menu.hpp)}</span>
+                  </div>
+                  <div class="flex justify-between text-[13px]">
+                    <span class="text-inkSecondary">Potongan Aplikasi</span>
+                    <span class="text-danger">-${formatRupiah(sim.normalChannelFee)}</span>
+                  </div>
+                  <div class="pt-2 border-t border-borderDefault flex justify-between text-[14px]">
+                    <span class="font-semibold text-inkSecondary">Profit Normal</span>
+                    <strong class="text-brand">${formatRupiah(sim.normalProfit)} (${formatPercent(sim.normalMargin)})</strong>
+                  </div>
+                </div>
 
-        <p id="sim-res-verdict" class="text-[12px] text-inkSecondary leading-relaxed min-h-[36px]">
-          ${
-            sim.promoProfit < 0
-              ? `<strong class="text-danger">Awas Boncos!</strong> Setiap transaksi promo ini Anda nombok <strong class="tabular-nums">${formatRupiah(Math.abs(sim.promoProfit))}</strong>. Turunkan persentase diskon atau pakai skema bundling.`
-              : sim.status === 'boncos'
-                ? `<strong class="text-danger">Awas Boncos (${formatPercent(sim.promoMargin)})!</strong> Profit tinggal <strong class="tabular-nums">${formatRupiah(sim.promoProfit)}</strong>/transaksi (margin &lt; 20%). Turunkan diskon agar tidak tergerus biaya operasional.`
-                : sim.status === 'waspada'
-                  ? `<strong class="text-warn">Margin Tipis (${formatPercent(sim.promoMargin)}).</strong> Promo masih untung ${formatRupiah(sim.promoProfit)}, tapi pastikan volume penjualan naik atau batasi kuota harian.`
-                  : `<strong class="text-brand">Promo Aman!</strong> Margin tetap sehat di ${formatPercent(sim.promoMargin)} dengan profit bersih ${formatRupiah(sim.promoProfit)} per transaksi.`
-          }
-        </p>
+                <div id="sim-res-promo-card" class="p-4 rounded-[14px] border space-y-2 tabular-nums transition-colors duration-200 ${
+                  sim.status === 'boncos'
+                    ? 'bg-dangerSoft/60 border-[#FECDD3]'
+                    : sim.status === 'waspada'
+                      ? 'bg-warnSoft/60 border-[#FDE68A]'
+                      : 'bg-brandSoft/50 border-[#A7F3D0]'
+                }">
+                  <p class="text-[11px] font-semibold uppercase tracking-wide text-inkSecondary">Setelah Promo</p>
+                  <div class="flex justify-between text-[13px]">
+                    <span class="text-inkSecondary">Harga Promo</span>
+                    <strong id="sim-res-price" class="text-ink ls-kinetic-val">${formatRupiah(sim.promoPrice)}</strong>
+                  </div>
+                  <div class="flex justify-between text-[13px]">
+                    <span class="text-inkSecondary">HPP Ditanggung</span>
+                    <span id="sim-res-hpp" class="text-ink">${formatRupiah(sim.effectiveHpp)}</span>
+                  </div>
+                  <div class="flex justify-between text-[13px]">
+                    <span class="text-inkSecondary">Potongan Aplikasi</span>
+                    <span id="sim-res-fee" class="text-danger ls-kinetic-val">-${formatRupiah(sim.promoChannelFee)}</span>
+                  </div>
+                  <div class="pt-2 border-t border-borderDefault flex justify-between text-[14px]">
+                    <span class="font-semibold text-inkSecondary">Profit Promo</span>
+                    <strong id="sim-res-profit" class="ls-kinetic-val ${sim.promoProfit < 0 ? 'text-danger' : sim.status === 'sehat' ? 'text-brand' : 'text-warn'}">
+                      ${formatRupiah(sim.promoProfit)} (${formatPercent(sim.promoMargin)})
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              <p id="sim-res-verdict" class="text-[12px] text-inkSecondary leading-relaxed min-h-[36px]">
+                ${
+                  sim.promoProfit < 0
+                    ? `<strong class="text-danger">Awas Boncos!</strong> Setiap transaksi promo ini Anda nombok <strong class="tabular-nums">${formatRupiah(Math.abs(sim.promoProfit))}</strong>. Turunkan persentase diskon atau pakai skema <strong>Harga Coret Ojol</strong>.`
+                    : sim.status === 'boncos'
+                      ? `<strong class="text-danger">Awas Boncos (${formatPercent(sim.promoMargin)})!</strong> Profit tinggal <strong class="tabular-nums">${formatRupiah(sim.promoProfit)}</strong>/transaksi (margin &lt; 20%). Turunkan diskon atau pakai skema <strong>Harga Coret Ojol</strong>.`
+                      : sim.status === 'waspada'
+                        ? `<strong class="text-warn">Margin Tipis (${formatPercent(sim.promoMargin)}).</strong> Promo masih untung ${formatRupiah(sim.promoProfit)}, tapi pastikan volume penjualan naik atau batasi kuota harian.`
+                        : `<strong class="text-brand">Promo Aman!</strong> Margin tetap sehat di ${formatPercent(sim.promoMargin)} dengan profit bersih ${formatRupiah(sim.promoProfit)} per transaksi.`
+                }
+              </p>
+            `
+        }
         <p class="text-[11px] text-inkMuted leading-relaxed pt-2 border-t border-borderDefault">
           Tarif bawaan adalah estimasi awal dan dapat berbeda sesuai kontrak merchant, PPN, atau program promo masing-masing platform. Sesuaikan di Pengaturan agar hitungan akurat.
         </p>
@@ -299,10 +423,52 @@ function renderPromoSubTab(container, { menus, settings }) {
     </div>
   `;
 
+  refreshIcons();
   initSlidingPillGroup(container.querySelector('#sim-promo-ch-pills'));
   animateScaleBars(container);
 
   const rerender = () => renderPromoSubTab(container, { menus, settings });
+
+  // Zero-CLS kinetic in-place updater for Strike-Through Mode
+  function updateStrikeInPlace() {
+    const res = calculateStrikeThroughPrice({
+      menu,
+      channelKey: promoState.channelKey,
+      discountPercent: promoState.strikeDiscountPct,
+      targetProfitRp: promoState.targetProfitRp,
+      settings,
+    });
+    const meta = getMarginBadgeMeta(res.status);
+    const setTxt = (sel, txt) => {
+      const el = container.querySelector(sel);
+      if (el) el.textContent = txt;
+    };
+    setTxt('#sim-strike-pct-lbl', `${res.discountPercent}%`);
+    setTxt('#sim-strike-display', formatRupiah(res.displayPrice));
+    setTxt('#sim-strike-badge-off', `Diskon ${res.discountPercent}%`);
+    setTxt('#sim-strike-old-preview', formatRupiah(res.displayPrice));
+    setTxt('#sim-strike-final-preview', formatRupiah(res.finalCustomerPrice));
+    setTxt('#sim-strike-row-display', formatRupiah(res.displayPrice));
+    setTxt('#sim-strike-row-pct', String(res.discountPercent));
+    setTxt('#sim-strike-row-disc', `-${formatRupiah(res.discountRp)}`);
+    setTxt('#sim-strike-row-final', formatRupiah(res.finalCustomerPrice));
+    setTxt('#sim-strike-row-fee', `-${formatRupiah(res.channelFee)}`);
+    setTxt('#sim-strike-row-profit', `${formatRupiah(res.netProfit)} (${formatPercent(res.marginPercent)})`);
+    setTxt('#sim-res-margin-txt', formatPercent(res.marginPercent));
+
+    const badgeEl = container.querySelector('#sim-res-badge');
+    if (badgeEl) {
+      badgeEl.className = `${meta.pillClass} !text-[12px] !px-3 !py-1 tabular-nums ls-kinetic-val`;
+      badgeEl.textContent = `Status: ${res.statusLabel} (${formatPercent(res.marginPercent)})`;
+    }
+    const barEl = container.querySelector('#sim-res-bar');
+    if (barEl) {
+      const ratio = res.marginPercent <= 0 ? 0.04 : Math.max(0.06, Math.min(1, res.marginPercent / 65));
+      const barClr = res.status === 'sehat' ? 'bg-brand' : res.status === 'waspada' ? 'bg-warn' : 'bg-danger';
+      barEl.className = `ls-bar-scale-fill h-full w-full rounded-full ${barClr}`;
+      barEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    }
+  }
 
   // Zero-CLS kinetic in-place updater while sliding or typing
   function updatePromoResultsInPlace(nextVal) {
@@ -364,9 +530,9 @@ function renderPromoSubTab(container, { menus, settings }) {
     if (verdictEl) {
       verdictEl.innerHTML =
         latest.promoProfit < 0
-          ? `<strong class="text-danger">Awas Boncos!</strong> Setiap transaksi promo ini Anda nombok <strong class="tabular-nums">${formatRupiah(Math.abs(latest.promoProfit))}</strong>. Turunkan persentase diskon atau pakai skema bundling.`
+          ? `<strong class="text-danger">Awas Boncos!</strong> Setiap transaksi promo ini Anda nombok <strong class="tabular-nums">${formatRupiah(Math.abs(latest.promoProfit))}</strong>. Turunkan persentase diskon atau pakai skema <strong>Harga Coret Ojol</strong>.`
           : latest.status === 'boncos'
-            ? `<strong class="text-danger">Awas Boncos (${formatPercent(latest.promoMargin)})!</strong> Profit tinggal <strong class="tabular-nums">${formatRupiah(latest.promoProfit)}</strong>/transaksi (margin &lt; 20%). Turunkan diskon agar tidak tergerus biaya operasional.`
+            ? `<strong class="text-danger">Awas Boncos (${formatPercent(latest.promoMargin)})!</strong> Profit tinggal <strong class="tabular-nums">${formatRupiah(latest.promoProfit)}</strong>/transaksi (margin &lt; 20%). Turunkan diskon atau pakai skema <strong>Harga Coret Ojol</strong>.`
             : latest.status === 'waspada'
               ? `<strong class="text-warn">Margin Tipis (${formatPercent(latest.promoMargin)}).</strong> Promo masih untung ${formatRupiah(latest.promoProfit)}, tapi pastikan volume penjualan naik atau batasi kuota harian.`
               : `<strong class="text-brand">Promo Aman!</strong> Margin tetap sehat di ${formatPercent(latest.promoMargin)} dengan profit bersih ${formatRupiah(latest.promoProfit)} per transaksi.`;
@@ -407,6 +573,62 @@ function renderPromoSubTab(container, { menus, settings }) {
     const val = Math.max(0, safeNum(e.target.value, 0));
     if (sliderEl) sliderEl.value = Math.min(sliderMax, val);
     updatePromoResultsInPlace(val);
+  });
+
+  // Strike-through mode bindings
+  const strikeSlider = container.querySelector('#sim-strike-slider');
+  const strikePctInput = container.querySelector('#sim-strike-pct');
+  const strikeProfitInput = container.querySelector('#sim-strike-profit');
+
+  strikeSlider?.addEventListener('input', (e) => {
+    promoState.strikeDiscountPct = Math.min(75, Math.max(5, safeNum(e.target.value, 30)));
+    if (strikePctInput) strikePctInput.value = promoState.strikeDiscountPct;
+    updateStrikeInPlace();
+  });
+
+  strikePctInput?.addEventListener('input', (e) => {
+    promoState.strikeDiscountPct = Math.min(75, Math.max(5, safeNum(e.target.value, 30)));
+    if (strikeSlider) strikeSlider.value = Math.min(70, promoState.strikeDiscountPct);
+    updateStrikeInPlace();
+  });
+
+  strikeProfitInput?.addEventListener('input', (e) => {
+    promoState.targetProfitRp = Math.max(0, safeNum(e.target.value, 0));
+    updateStrikeInPlace();
+  });
+
+  container.querySelectorAll('[data-strike-preset-profit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      promoState.targetProfitRp = safeNum(btn.dataset.strikePresetProfit, 6000);
+      if (strikeProfitInput) strikeProfitInput.value = promoState.targetProfitRp;
+      updateStrikeInPlace();
+    });
+  });
+
+  container.querySelector('#btn-copy-strike-summary')?.addEventListener('click', async () => {
+    const res = calculateStrikeThroughPrice({
+      menu,
+      channelKey: promoState.channelKey,
+      discountPercent: promoState.strikeDiscountPct,
+      targetProfitRp: promoState.targetProfitRp,
+      settings,
+    });
+    const txt = [
+      `*Harga Coret Anti-Boncos — ${menu.name}*`,
+      `Channel: ${getChannelLabel(promoState.channelKey)}`,
+      `Pasang Harga Etalase: ${formatRupiah(res.displayPrice)}`,
+      `Badge Diskon: ${res.discountPercent}% (-${formatRupiah(res.discountRp)})`,
+      `Pembeli Bayar: ${formatRupiah(res.finalCustomerPrice)}`,
+      `Potongan Aplikasi: -${formatRupiah(res.channelFee)}`,
+      `HPP/Porsi: -${formatRupiah(res.hpp)}`,
+      `*Profit Bersih Riil: ${formatRupiah(res.netProfit)} (${formatPercent(res.marginPercent)})*`,
+    ].join('\n');
+    try {
+      await copyTextToClipboard(txt);
+      showToast('Ringkasan Harga Coret disalin ke clipboard.');
+    } catch {
+      showToast('Gagal menyalin ringkasan.', 'warning');
+    }
   });
 }
 

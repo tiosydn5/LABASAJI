@@ -195,6 +195,69 @@ function renderEmptyDashboardBanner() {
   `;
 }
 
+function computeMarginFixSuggestions(menus, settings, { targetMarginPct = 35, maxItems = 2 } = {}) {
+  const channelKeys = ['offline', 'gofood', 'grabfood', 'shopeefood'];
+  const openDays = Math.max(1, Number(settings?.openDaysMonthly) || 25);
+  const suggestions = [];
+
+  (menus || []).forEach((menu) => {
+    let worst = null;
+    channelKeys.forEach((chKey) => {
+      const currentPrice = Number(menu?.prices?.[chKey]) || 0;
+      if (currentPrice <= 0) return;
+      const metrics = calculateMenuMargin(menu, chKey, settings);
+      if (metrics.marginPercent >= targetMarginPct) return;
+      if (!worst || metrics.marginPercent < worst.metrics.marginPercent) {
+        worst = { channelKey: chKey, currentPrice, metrics };
+      }
+    });
+
+    if (!worst) return;
+
+    const chCfg = settings?.channels?.[worst.channelKey] || { commission: 0, fixedFee: 0 };
+    const commDecimal = Math.min(0.95, Math.max(0, (Number(chCfg.commission) || 0) / 100));
+    const fixedFee = Math.max(0, Number(chCfg.fixedFee) || 0);
+    const hpp = Math.max(0, Number(worst.metrics.hpp) || 0);
+
+    // Price needed so (Price - HPP - Price*comm - fixedFee) / Price >= targetMarginPct/100
+    let denom = 1 - commDecimal - targetMarginPct / 100;
+    if (denom <= 0.05) {
+      denom = Math.max(0.05, 1 - commDecimal - 0.2);
+    }
+
+    const rawSuggested = (hpp + fixedFee) / denom;
+    let suggestedPrice = Math.ceil(rawSuggested / 500) * 500;
+    if (suggestedPrice <= worst.currentPrice) {
+      suggestedPrice = worst.currentPrice + 500;
+    }
+
+    const newFee = Math.round(suggestedPrice * commDecimal + fixedFee);
+    const newProfit = suggestedPrice - hpp - newFee;
+    const newMarginPct = suggestedPrice > 0 ? (newProfit / suggestedPrice) * 100 : 0;
+    const extraPerPortion = Math.max(0, newProfit - worst.metrics.netProfit);
+    const estMonthlyBoost = extraPerPortion * 5 * openDays;
+
+    suggestions.push({
+      menu,
+      channelKey: worst.channelKey,
+      channelLabel: getChannelLabel(worst.channelKey),
+      currentPrice: worst.currentPrice,
+      currentMarginPct: worst.metrics.marginPercent,
+      currentStatus: worst.metrics.status,
+      suggestedPrice,
+      priceDiff: suggestedPrice - worst.currentPrice,
+      newProfit,
+      newMarginPct,
+      extraPerPortion,
+      estMonthlyBoost,
+    });
+  });
+
+  return suggestions
+    .sort((a, b) => a.currentMarginPct - b.currentMarginPct)
+    .slice(0, maxItems);
+}
+
 function computeDashboardData({ settings, ingredients, menus, transactions, expenses = [], period }) {
   const periodTx = transactions
     .filter((tx) => isWithinPeriod(tx.date, period))
@@ -633,6 +696,7 @@ export async function renderDashboardView(container, { period, navigate, onDataC
   const periodLabel = getPeriodLabel(period);
   const d = computeDashboardData({ settings, ingredients, menus, transactions, expenses, period });
   const matrix = computeMenuEngineeringMatrix({ menus, transactions, settings, channelKey: selectedMenuChannel });
+  const marginFixes = computeMarginFixSuggestions(menus, settings, { targetMarginPct: 35, maxItems: 2 });
   const isEmptyWorkspace = menus.length === 0 && ingredients.length === 0;
 
   // Backup reminder: show subtly if user has data and hasn't backed up in > 7 days
@@ -944,6 +1008,75 @@ export async function renderDashboardView(container, { period, navigate, onDataC
 
           ${buildAmplopLiquidTubes(d.envelopes)}
         </article>
+
+        ${
+          marginFixes.length > 0
+            ? `
+              <!-- SMART DIAGNOSIS: Asisten Perbaiki Margin (1-Klik) -->
+              <section data-bento-tile class="ls-bento-tile p-5 col-span-2 lg:col-span-12 border-[#FCD34D] bg-white space-y-3.5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-borderDefault">
+                  <div class="flex items-start gap-2.5 min-w-0">
+                    <span class="w-8 h-8 rounded-[10px] bg-warnSoft text-warn flex items-center justify-center shrink-0 mt-0.5">
+                      <i data-lucide="wrench" class="w-4 h-4" aria-hidden="true"></i>
+                    </span>
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-[14.5px] font-semibold text-ink">Asisten Perbaiki Margin (1-Klik)</h2>
+                        <span class="ls-pill ls-pill-waspada tabular-nums">${d.boncosCount + d.waspadaCount} Menu Perlu Evaluasi</span>
+                      </div>
+                      <p class="text-[12px] text-inkMuted mt-0.5">
+                        Saran penyesuaian harga otomatis (pembulatan Rp 500) agar margin menu rawan langsung naik ke zona Sehat (&ge; 35%).
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  ${marginFixes
+                    .map((fix) => {
+                      const isBoncos = fix.currentStatus === 'boncos';
+                      return `
+                        <div class="p-3.5 rounded-[14px] border border-borderDefault bg-subtle/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div class="flex items-start gap-3 min-w-0">
+                            ${buildMenuThumbnailSvg(fix.menu)}
+                            <div class="min-w-0 space-y-1">
+                              <div class="flex flex-wrap items-center gap-1.5">
+                                <p class="text-[13.5px] font-semibold text-ink truncate">${escapeHtml(fix.menu.name)}</p>
+                                <span class="${getChannelBadgeClass(fix.channelKey)} !text-[10px] !py-0 !px-1.5">${escapeHtml(fix.channelLabel)}</span>
+                                <span class="ls-pill ${isBoncos ? 'ls-pill-boncos' : 'ls-pill-waspada'} !text-[10px] !py-0 !px-1.5 tabular-nums">
+                                  ${formatPercent(fix.currentMarginPct, { showSign: true })}
+                                </span>
+                              </div>
+                              <p class="text-[12px] text-inkSecondary tabular-nums">
+                                ${formatRupiah(fix.currentPrice)} &rarr; <strong class="text-brand font-semibold">${formatRupiah(fix.suggestedPrice)}</strong>
+                                <span class="text-inkMuted">(+${formatRupiah(fix.priceDiff)})</span>
+                              </p>
+                              <p class="text-[11px] text-inkMuted tabular-nums leading-snug">
+                                Margin jadi <strong class="text-brand">${formatPercent(fix.newMarginPct, { showSign: true })}</strong> &bull;
+                                Est. <strong class="text-ink">+${formatRupiah(fix.estMonthlyBoost)}/bln</strong> <span class="hidden sm:inline">(asumsi 5 porsi/hari)</span>
+                              </p>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            data-fix-margin-menu="${escapeHtml(fix.menu.id)}"
+                            data-fix-margin-channel="${escapeHtml(fix.channelKey)}"
+                            data-fix-margin-price="${fix.suggestedPrice}"
+                            class="ls-btn-primary ls-spring-press !min-h-[38px] text-[12px] px-3.5 shrink-0 w-full sm:w-auto whitespace-nowrap"
+                          >
+                            <i data-lucide="check" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                            <span>Terapkan Harga</span>
+                          </button>
+                        </div>
+                      `;
+                    })
+                    .join('')}
+                </div>
+              </section>
+            `
+            : ''
+        }
 
         <!-- ROW 3 (FULL 12-COL BENTO): Performa Menu & Margin -->
         <section data-bento-tile class="ls-bento-tile p-5 col-span-2 lg:col-span-12 flex flex-col">
@@ -1306,6 +1439,37 @@ export async function renderDashboardView(container, { period, navigate, onDataC
     btn.addEventListener('click', () => {
       const target = btn.dataset.goRoute;
       if (target) navigate(target);
+    });
+  });
+
+  // 1-Click Margin Fix Assistant handler
+  container.querySelectorAll('[data-fix-margin-menu]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const menuId = btn.dataset.fixMarginMenu;
+      const channelKey = btn.dataset.fixMarginChannel;
+      const newPrice = Math.max(0, Math.round(Number(btn.dataset.fixMarginPrice) || 0));
+      const targetMenu = menus.find((m) => m.id === menuId);
+      if (!targetMenu || !channelKey || newPrice <= 0) return;
+
+      btn.disabled = true;
+      try {
+        const updatedMenu = {
+          ...targetMenu,
+          prices: {
+            ...(targetMenu.prices || {}),
+            [channelKey]: newPrice,
+          },
+          updatedAt: new Date().toISOString(),
+        };
+        await put('menus', updatedMenu);
+        showToast(
+          `Harga "${targetMenu.name}" (${getChannelLabel(channelKey)}) diperbarui ke ${formatRupiah(newPrice)}. Margin kini Sehat!`
+        );
+        await onDataChanged();
+      } catch (err) {
+        showToast(err.message || 'Gagal memperbarui harga menu.', 'danger');
+        btn.disabled = false;
+      }
     });
   });
 

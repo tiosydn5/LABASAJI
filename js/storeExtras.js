@@ -115,6 +115,111 @@ export function compressQrisImageFile(file, { maxWidth = 800, quality = 0.85 } =
   });
 }
 
+const LOGO_STORAGE_KEY = 'labasaji_business_logo_v1';
+
+/**
+ * Safely read stored custom business logo data URL from isolated localStorage key.
+ */
+export function getStoredBusinessLogo() {
+  try {
+    const val = window.localStorage.getItem(LOGO_STORAGE_KEY);
+    if (typeof val === 'string' && val.startsWith('data:image/')) {
+      return val;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Save compressed custom business logo data URL into isolated localStorage key.
+ */
+export function saveStoredBusinessLogo(dataUrl) {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
+    throw new Error('Format gambar logo tidak valid.');
+  }
+  try {
+    window.localStorage.setItem(LOGO_STORAGE_KEY, dataUrl);
+    return true;
+  } catch {
+    throw new Error('Penyimpanan lokal penuh. Gunakan gambar logo dengan ukuran file lebih kecil.');
+  }
+}
+
+/**
+ * Remove stored custom business logo cleanly.
+ */
+export function removeStoredBusinessLogo() {
+  try {
+    window.localStorage.removeItem(LOGO_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * Client-side resize & compress business logo for crisp PDF & SOP Dapur print headers.
+ * Preserves PNG transparency when lightweight; falls back to JPEG on white if oversized.
+ */
+export function compressBusinessLogoFile(file, { maxSize = 320, quality = 0.88 } = {}) {
+  return new Promise((resolve, reject) => {
+    if (!file || !String(file.type || '').startsWith('image/')) {
+      reject(new Error('Pilih file gambar logo yang valid (PNG, JPG, atau WebP).'));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar logo.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('File gambar logo tidak dapat diproses.'));
+      img.onload = () => {
+        try {
+          const origW = img.naturalWidth || img.width;
+          const origH = img.naturalHeight || img.height;
+          if (!origW || !origH) {
+            reject(new Error('Dimensi gambar logo tidak valid.'));
+            return;
+          }
+
+          const ratio = Math.min(1, maxSize / Math.max(origW, origH));
+          const targetW = Math.max(1, Math.round(origW * ratio));
+          const targetH = Math.max(1, Math.round(origH * ratio));
+
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            reject(new Error('Browser tidak mendukung pemrosesan gambar.'));
+            return;
+          }
+
+          ctx.clearRect(0, 0, targetW, targetH);
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+
+          // Try PNG first to preserve transparent brand logos
+          let dataUrl = canvas.toDataURL('image/png');
+          if (dataUrl.length > 180000) {
+            // Fallback to white-background JPEG if PNG is too heavy for localStorage
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, targetW, targetH);
+            ctx.drawImage(img, 0, 0, targetW, targetH);
+            dataUrl = canvas.toDataURL('image/jpeg', quality);
+          }
+
+          resolve(dataUrl);
+        } catch {
+          reject(new Error('Gagal mengompresi gambar logo.'));
+        }
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 /**
  * Open a bright, clean, high-contrast QRIS Pop-up Modal for customer scanning at Kasir POS.
  * Uses z-[60] so it cleanly overlays both Desktop POS and Mobile Cart Drawer (z-50).

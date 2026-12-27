@@ -23,6 +23,10 @@ import {
   saveStoredQrisImage,
   removeStoredQrisImage,
   compressQrisImageFile,
+  getStoredBusinessLogo,
+  saveStoredBusinessLogo,
+  removeStoredBusinessLogo,
+  compressBusinessLogoFile,
 } from '../storeExtras.js';
 import { escapeHtml, formatRupiah, formatDate, showToast, refreshIcons } from '../utils.js';
 
@@ -172,6 +176,7 @@ export async function renderSettingsModalContent(
   const proActive = isPro();
   const support = getSupportContactMeta();
   const storedQris = getStoredQrisImage();
+  const storedLogo = getStoredBusinessLogo();
 
   bodyEl.innerHTML = `
     <!-- Section 0: Status Lisensi & Perangkat -->
@@ -436,6 +441,72 @@ export async function renderSettingsModalContent(
                   <i data-lucide="qr-code" class="w-4 h-4 text-brand" aria-hidden="true"></i>
                   <span>Upload Foto QRIS Toko</span>
                   <input id="input-qris-upload" type="file" accept="image/*" class="sr-only" />
+                </label>
+              </div>
+            `
+      }
+    </div>
+
+    <hr class="border-borderDefault" />
+
+    <!-- Section 1C: Logo Usaha untuk Rapor PDF & SOP Dapur (Opsional, 100% Lokal) -->
+    <div class="space-y-3">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="text-[14px] font-semibold text-ink">Logo Usaha (Rapor PDF &amp; SOP Dapur)</h3>
+          <p class="text-[12px] text-inkMuted mt-0.5">
+            ${
+              proActive
+                ? 'Logo tersimpan 100% lokal di perangkat dan otomatis tampil di kop Rapor Bulanan PDF serta Kartu SOP Dapur.'
+                : 'Pasang logo usaha Anda di kop Rapor Bisnis Bulanan PDF &amp; Kartu SOP Dapur agar dokumen tampil profesional (LabaSaji Pro).'
+            }
+          </p>
+        </div>
+        <span class="ls-pill ${!proActive ? 'ls-pill-sehat' : storedLogo ? 'ls-pill-sehat' : 'ls-pill-neutral'} shrink-0">
+          ${!proActive ? 'Fitur Pro' : storedLogo ? 'Terpasang' : 'Opsional'}
+        </span>
+      </div>
+
+      ${
+        !proActive
+          ? `
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button type="button" id="btn-logo-pro-gate" class="ls-btn-secondary text-[13px]">
+                <i data-lucide="image" class="w-4 h-4 text-brand" aria-hidden="true"></i>
+                <span>Upload Logo Usaha</span>
+              </button>
+            </div>
+          `
+          : storedLogo
+            ? `
+              <div class="p-3.5 rounded-[12px] border border-borderDefault bg-subtle/40 flex flex-col sm:flex-row sm:items-center gap-3.5">
+                <div class="w-20 h-20 rounded-[10px] bg-white border border-borderDefault p-1.5 flex items-center justify-center shrink-0">
+                  <img src="${escapeHtml(storedLogo)}" alt="Preview Logo Usaha" class="max-w-full max-h-full object-contain rounded-[6px]" />
+                </div>
+                <div class="flex-1 space-y-2">
+                  <p class="text-[12px] text-inkSecondary leading-relaxed">
+                    Logo usaha aktif. Otomatis muncul saat Anda mencetak <strong>Rapor Bulanan PDF</strong> dan <strong>Kartu SOP Dapur</strong>.
+                  </p>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <label for="input-logo-upload" class="ls-btn-secondary !min-h-[36px] text-[12px] px-3">
+                      <i data-lucide="image" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+                      <span>Ganti Logo</span>
+                      <input id="input-logo-upload" type="file" accept="image/*" class="sr-only" />
+                    </label>
+                    <button type="button" id="btn-delete-logo" class="ls-btn-danger !min-h-[36px] text-[12px] px-3">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                      <span>Hapus Logo</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `
+            : `
+              <div class="flex flex-wrap items-center gap-2.5">
+                <label for="input-logo-upload" class="ls-btn-secondary text-[13px]">
+                  <i data-lucide="image" class="w-4 h-4 text-brand" aria-hidden="true"></i>
+                  <span>Upload Logo Usaha (PNG/JPG)</span>
+                  <input id="input-logo-upload" type="file" accept="image/*" class="sr-only" />
                 </label>
               </div>
             `
@@ -757,6 +828,51 @@ export async function renderSettingsModalContent(
   bodyEl.querySelector('#btn-delete-qris')?.addEventListener('click', async () => {
     removeStoredQrisImage();
     showToast('Foto QRIS toko dihapus dari perangkat.', 'info');
+    await renderSettingsModalContent(bodyEl, {
+      onDataChanged,
+      onClose,
+      onActivateCashierMode,
+      onOpenUpgrade,
+      deferredInstallPrompt,
+      onInstallTriggered,
+    });
+    await onDataChanged();
+  });
+
+  // Logo Usaha (Rapor PDF & SOP Dapur) Pro Gate + upload/delete
+  bodyEl.querySelector('#btn-logo-pro-gate')?.addEventListener('click', () => {
+    if (onOpenUpgrade) {
+      onOpenUpgrade('Pasang Logo Usaha sendiri di Rapor Bulanan PDF & Kartu SOP Dapur tersedia di LabaSaji Pro.');
+    }
+  });
+
+  const logoInput = bodyEl.querySelector('#input-logo-upload');
+  logoInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressedLogo = await compressBusinessLogoFile(file, { maxSize: 320, quality: 0.88 });
+      saveStoredBusinessLogo(compressedLogo);
+      showToast('Logo usaha disimpan secara lokal. Siap tampil di Rapor PDF & SOP Dapur.');
+      await renderSettingsModalContent(bodyEl, {
+        onDataChanged,
+        onClose,
+        onActivateCashierMode,
+        onOpenUpgrade,
+        deferredInstallPrompt,
+        onInstallTriggered,
+      });
+      await onDataChanged();
+    } catch (err) {
+      showToast(err.message || 'Gagal menyimpan logo usaha.', 'danger');
+    } finally {
+      logoInput.value = '';
+    }
+  });
+
+  bodyEl.querySelector('#btn-delete-logo')?.addEventListener('click', async () => {
+    removeStoredBusinessLogo();
+    showToast('Logo usaha dihapus dari perangkat.', 'info');
     await renderSettingsModalContent(bodyEl, {
       onDataChanged,
       onClose,

@@ -6,6 +6,7 @@
  */
 
 import { safeNum } from './hppEngine.js';
+import { getStoredBusinessLogo } from './storeExtras.js';
 import {
   escapeHtml,
   formatRupiah,
@@ -116,15 +117,26 @@ export function openSopDapurModal(menu, { ingredients, subRecipes, settings }) {
     };
   });
 
+  const storedLogo = getStoredBusinessLogo();
+
   const buildSopSheetHtml = (notesText = '') => `
     <div class="sop-print-sheet bg-white text-ink p-6 rounded-[12px] border border-borderDefault space-y-5">
       <div class="flex items-start justify-between gap-4 pb-4 border-b-2 border-ink">
-        <div>
-          <p class="text-[11px] font-semibold uppercase tracking-widest text-brand">Kartu Standar Resep &amp; SOP Dapur</p>
-          <h2 class="text-[22px] font-bold text-ink mt-0.5">${escapeHtml(menu.name)}</h2>
-          <p class="text-[13px] text-inkSecondary mt-0.5">
-            ${escapeHtml(settings?.businessName || 'LabaSaji')} &bull; Kategori: ${escapeHtml(menu.category || 'Umum')}
-          </p>
+        <div class="flex items-start gap-3.5 min-w-0">
+          ${
+            storedLogo
+              ? `<div class="w-14 h-14 rounded-[10px] border border-borderDefault bg-white p-1 flex items-center justify-center shrink-0">
+                   <img src="${escapeHtml(storedLogo)}" alt="Logo ${escapeHtml(settings?.businessName || 'Usaha')}" class="max-w-full max-h-full object-contain" />
+                 </div>`
+              : ''
+          }
+          <div class="min-w-0">
+            <p class="text-[11px] font-semibold uppercase tracking-widest text-brand">Kartu Standar Resep &amp; SOP Dapur</p>
+            <h2 class="text-[22px] font-bold text-ink mt-0.5">${escapeHtml(menu.name)}</h2>
+            <p class="text-[13px] text-inkSecondary mt-0.5">
+              ${escapeHtml(settings?.businessName || 'LabaSaji')} &bull; Kategori: ${escapeHtml(menu.category || 'Umum')}
+            </p>
+          </div>
         </div>
         <div class="text-right shrink-0 p-2.5 rounded-[10px] border border-borderDefault bg-subtle/50">
           <p class="text-[11px] text-inkMuted uppercase font-semibold">Hasil Resep</p>
@@ -289,12 +301,21 @@ export function openMonthlyReportModal({ settings, transactions, expenses }) {
       <div class="a4-report-sheet bg-white text-ink p-6 rounded-[12px] border border-borderDefault space-y-5">
         <!-- Header -->
         <div class="flex items-start justify-between gap-4 pb-4 border-b-2 border-ink">
-          <div>
-            <p class="text-[11px] font-semibold uppercase tracking-widest text-brand">Rapor Bisnis Bulanan — LabaSaji</p>
-            <h2 class="text-[22px] font-bold text-ink mt-0.5">${escapeHtml(settings?.businessName || 'Usaha Kuliner')}</h2>
-            <p class="text-[12px] text-inkSecondary mt-0.5">Periode Laporan: <strong>${escapeHtml(periodLabel)}</strong> &bull; ${monthTx.length} transaksi</p>
+          <div class="flex items-start gap-3.5 min-w-0">
+            ${
+              getStoredBusinessLogo()
+                ? `<div class="w-14 h-14 rounded-[10px] border border-borderDefault bg-white p-1 flex items-center justify-center shrink-0">
+                     <img src="${escapeHtml(getStoredBusinessLogo())}" alt="Logo ${escapeHtml(settings?.businessName || 'Usaha')}" class="max-w-full max-h-full object-contain" />
+                   </div>`
+                : ''
+            }
+            <div class="min-w-0">
+              <p class="text-[11px] font-semibold uppercase tracking-widest text-brand">Rapor Bisnis Bulanan — LabaSaji</p>
+              <h2 class="text-[22px] font-bold text-ink mt-0.5">${escapeHtml(settings?.businessName || 'Usaha Kuliner')}</h2>
+              <p class="text-[12px] text-inkSecondary mt-0.5">Periode Laporan: <strong>${escapeHtml(periodLabel)}</strong> &bull; ${monthTx.length} transaksi</p>
+            </div>
           </div>
-          <div class="text-right text-[11px] text-inkMuted">
+          <div class="text-right text-[11px] text-inkMuted shrink-0">
             <p>Dicetak: ${formatDate(new Date().toISOString(), 'date')}</p>
             ${settings?.phone ? `<p class="tabular-nums">WA: ${escapeHtml(settings.phone)}</p>` : ''}
           </div>
