@@ -80,20 +80,20 @@ function buildTrendSeries(transactions = [], days = 7) {
   };
 }
 
-function buildTrendSvg(series, days) {
+function buildTrendSvg(series, days, selectedIdx = -1) {
   const buckets = series.buckets || [];
   const W = 520;
-  const H = 172;
+  const H = 176;
   const padL = 8;
   const padR = 8;
-  const padT = 16;
+  const padT = 18;
   const padB = 26;
   const chartW = W - padL - padR;
   const chartH = H - padT - padB;
 
   const maxVal = Math.max(1, ...buckets.map((b) => Math.max(b.revenue, Math.max(0, b.profit))));
   const slotW = chartW / Math.max(1, buckets.length);
-  const barW = days <= 7 ? Math.min(28, slotW * 0.44) : Math.max(4, slotW * 0.56);
+  const barW = days <= 7 ? Math.min(28, slotW * 0.44) : Math.max(5, slotW * 0.58);
 
   const gridLines = [0.25, 0.5, 0.75, 1]
     .map((frac) => {
@@ -106,29 +106,35 @@ function buildTrendSvg(series, days) {
   const barsHtml = buckets
     .map((b, idx) => {
       const cx = padL + slotW * idx + slotW / 2;
-      const revH = Math.max(b.revenue > 0 ? 3 : 0, (b.revenue / maxVal) * chartH);
+      const isSelected = idx === selectedIdx;
+      const revH = Math.max(b.revenue > 0 ? 4 : 0, (b.revenue / maxVal) * chartH);
       const revY = padT + chartH - revH;
       const profVal = Math.max(0, b.profit);
       const profY = padT + chartH - (profVal / maxVal) * chartH;
       profitPoints.push(`${cx.toFixed(1)},${profY.toFixed(1)}`);
 
-      const showXLabel = days <= 7 || idx === 0 || idx === buckets.length - 1 || idx % 5 === 0;
+      const showXLabel = days <= 7 || idx === 0 || idx === buckets.length - 1 || idx % 5 === 0 || isSelected;
       const xLabel = showXLabel
-        ? `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="#64748B" font-size="10" font-weight="500">${escapeHtml(b.shortLabel)}</text>`
+        ? `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="${isSelected ? '#047857' : '#64748B'}" font-size="10" font-weight="${isSelected ? '700' : '500'}">${escapeHtml(b.shortLabel)}</text>`
+        : '';
+
+      const guideLine = isSelected
+        ? `<line x1="${cx.toFixed(1)}" y1="${padT - 4}" x2="${cx.toFixed(1)}" y2="${padT + chartH}" stroke="#047857" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.55" />`
         : '';
 
       return `
         <g>
+          ${guideLine}
           <rect
             x="${(cx - barW / 2).toFixed(1)}"
             y="${revY.toFixed(1)}"
             width="${barW.toFixed(1)}"
             height="${revH.toFixed(1)}"
             rx="${days <= 7 ? 5 : 2}"
-            fill="#A7F3D0"
-          >
-            <title>${escapeHtml(b.label)}: Omzet ${formatRupiah(b.revenue)} | Profit ${formatRupiah(b.profit)} (${b.count} trx)</title>
-          </rect>
+            fill="${isSelected ? '#34D399' : '#A7F3D0'}"
+            stroke="${isSelected ? '#047857' : 'none'}"
+            stroke-width="${isSelected ? '1.2' : '0'}"
+          />
           ${xLabel}
         </g>
       `;
@@ -141,28 +147,78 @@ function buildTrendSvg(series, days) {
       ? `${padL + slotW / 2},${padT + chartH} ${polylineStr} ${padL + slotW * (buckets.length - 1) + slotW / 2},${padT + chartH}`
       : '';
 
-  const dotsHtml =
-    days <= 7
-      ? buckets
-          .map((b, idx) => {
-            const cx = padL + slotW * idx + slotW / 2;
-            const profY = padT + chartH - (Math.max(0, b.profit) / maxVal) * chartH;
-            return `<circle cx="${cx.toFixed(1)}" cy="${profY.toFixed(1)}" r="3.5" fill="#047857" stroke="#FFFFFF" stroke-width="1.5">
-              <title>${escapeHtml(b.label)} — Profit Bersih: ${formatRupiah(b.profit)}</title>
-            </circle>`;
-          })
-          .join('')
-      : '';
+  const dotsHtml = buckets
+    .map((b, idx) => {
+      const isSelected = idx === selectedIdx;
+      if (days > 7 && !isSelected) return '';
+      const cx = padL + slotW * idx + slotW / 2;
+      const profY = padT + chartH - (Math.max(0, b.profit) / maxVal) * chartH;
+      return `
+        ${isSelected ? `<circle cx="${cx.toFixed(1)}" cy="${profY.toFixed(1)}" r="9" fill="#047857" fill-opacity="0.16" />` : ''}
+        <circle
+          cx="${cx.toFixed(1)}"
+          cy="${profY.toFixed(1)}"
+          r="${isSelected ? '5.2' : '3.8'}"
+          fill="#047857"
+          stroke="#FFFFFF"
+          stroke-width="${isSelected ? '2' : '1.5'}"
+        />
+      `;
+    })
+    .join('');
+
+  // Generous full-height invisible hit targets for effortless tap/click on mobile & desktop
+  const hitTargetsHtml = buckets
+    .map((b, idx) => {
+      const x = padL + slotW * idx;
+      return `
+        <rect
+          x="${x.toFixed(1)}"
+          y="${padT - 8}"
+          width="${slotW.toFixed(1)}"
+          height="${(chartH + padB + 4).toFixed(1)}"
+          fill="transparent"
+          class="cursor-pointer"
+          data-trend-idx="${idx}"
+          role="button"
+          tabindex="0"
+          aria-label="${escapeHtml(b.label)}: Omzet ${formatRupiah(b.revenue)}, Profit ${formatRupiah(b.profit)}"
+        >
+          <title>${escapeHtml(b.label)} — Omzet: ${formatRupiah(b.revenue)} | Profit: ${formatRupiah(b.profit)} (${b.count} trx)</title>
+        </rect>
+      `;
+    })
+    .join('');
 
   return `
-    <svg viewBox="0 0 ${W} ${H}" class="w-full h-[172px] block overflow-visible" role="img" aria-label="Grafik tren omzet dan profit ${days} hari terakhir">
+    <svg viewBox="0 0 ${W} ${H}" class="w-full h-[176px] block overflow-visible select-none" role="img" aria-label="Grafik tren omzet dan profit ${days} hari terakhir">
       ${gridLines}
       <line x1="${padL}" y1="${padT + chartH}" x2="${W - padR}" y2="${padT + chartH}" stroke="#CBD5E1" stroke-width="1" />
       ${barsHtml}
       ${areaStr ? `<polygon points="${areaStr}" fill="#047857" fill-opacity="0.09" />` : ''}
       ${polylineStr ? `<polyline points="${polylineStr}" fill="none" stroke="#047857" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />` : ''}
       ${dotsHtml}
+      ${hitTargetsHtml}
     </svg>
+  `;
+}
+
+function buildTrendDetailBarHtml(bucket) {
+  if (!bucket) {
+    return `<p class="text-[11.5px] text-inkMuted">Ketuk titik atau batang grafik untuk melihat detail angka harian.</p>`;
+  }
+  return `
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11.5px] tabular-nums">
+      <div class="flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-brand shrink-0" aria-hidden="true"></span>
+        <strong class="text-ink font-semibold">${escapeHtml(bucket.label)}</strong>
+        <span class="text-inkMuted">(${bucket.count} trx)</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+        <span class="text-inkSecondary">Omzet: <strong class="text-ink font-semibold">${formatRupiah(bucket.revenue)}</strong></span>
+        <span class="text-inkSecondary">Profit: <strong class="${bucket.profit < 0 ? 'text-danger' : 'text-brand'} font-semibold">${formatRupiah(bucket.profit)}</strong></span>
+      </div>
+    </div>
   `;
 }
 
@@ -207,6 +263,15 @@ export function mountExecutiveAnalyticsRow(mountEl, { transactions = [] } = {}) 
     const trend = buildTrendSeries(transactions, activeTrendDays);
     const peak = buildPeakHoursData(transactions);
 
+    // Default selected point: latest day that has revenue, or last day in range
+    let selectedIdx = trend.buckets.length - 1;
+    for (let i = trend.buckets.length - 1; i >= 0; i -= 1) {
+      if (trend.buckets[i].revenue > 0 || trend.buckets[i].count > 0) {
+        selectedIdx = i;
+        break;
+      }
+    }
+
     const growthBadge =
       trend.growthPct === null
         ? `<span class="ls-pill ls-pill-neutral text-[11px]">Periode Awal</span>`
@@ -217,7 +282,7 @@ export function mountExecutiveAnalyticsRow(mountEl, { transactions = [] } = {}) 
     mountEl.innerHTML = `
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4">
         <!-- LEFT (7 col): Grafik Tren Omzet vs Profit Bersih -->
-        <article class="ls-bento-tile p-5 lg:col-span-7 flex flex-col justify-between gap-3.5">
+        <article class="ls-bento-tile p-5 lg:col-span-7 flex flex-col justify-between gap-3">
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div>
               <div class="flex flex-wrap items-center gap-2">
@@ -225,7 +290,7 @@ export function mountExecutiveAnalyticsRow(mountEl, { transactions = [] } = {}) 
                 ${growthBadge}
               </div>
               <p class="text-[11.5px] text-inkMuted mt-0.5">
-                Batang hijau muda = Omzet &bull; Garis hijau tua = Profit Bersih
+                Klik / ketuk titik grafik untuk melihat angka detail harian.
               </p>
             </div>
             <div class="ls-segmented shrink-0" role="tablist" aria-label="Rentang Tren Analitik">
@@ -234,8 +299,13 @@ export function mountExecutiveAnalyticsRow(mountEl, { transactions = [] } = {}) 
             </div>
           </div>
 
-          <div class="w-full overflow-hidden">
-            ${buildTrendSvg(trend, activeTrendDays)}
+          <!-- Interactive Selected Point Readout Bar -->
+          <div id="trend-selected-detail" class="px-3 py-2 rounded-[10px] border border-[#A7F3D0] bg-brandSoft/45">
+            ${buildTrendDetailBarHtml(trend.buckets[selectedIdx])}
+          </div>
+
+          <div id="trend-svg-wrap" class="w-full overflow-hidden">
+            ${buildTrendSvg(trend, activeTrendDays, selectedIdx)}
           </div>
 
           <div class="pt-3 border-t border-borderDefault grid grid-cols-3 gap-2.5 tabular-nums text-[12px]">
@@ -308,6 +378,35 @@ export function mountExecutiveAnalyticsRow(mountEl, { transactions = [] } = {}) 
 
     refreshIcons();
     animateScaleBars(mountEl);
+
+    const svgWrap = mountEl.querySelector('#trend-svg-wrap');
+    const detailBar = mountEl.querySelector('#trend-selected-detail');
+
+    const bindTrendPointClicks = () => {
+      svgWrap?.querySelectorAll('[data-trend-idx]').forEach((rect) => {
+        const selectPoint = () => {
+          const idx = Number(rect.dataset.trendIdx);
+          if (!Number.isInteger(idx) || idx < 0 || idx >= trend.buckets.length) return;
+          selectedIdx = idx;
+          if (detailBar) {
+            detailBar.innerHTML = buildTrendDetailBarHtml(trend.buckets[selectedIdx]);
+          }
+          if (svgWrap) {
+            svgWrap.innerHTML = buildTrendSvg(trend, activeTrendDays, selectedIdx);
+            bindTrendPointClicks();
+          }
+        };
+        rect.addEventListener('click', selectPoint);
+        rect.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            selectPoint();
+          }
+        });
+      });
+    };
+
+    bindTrendPointClicks();
 
     mountEl.querySelectorAll('[data-trend-days]').forEach((btn) => {
       btn.addEventListener('click', () => {
