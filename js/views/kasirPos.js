@@ -662,7 +662,7 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
       }
 
       <!-- Riwayat Transaksi Periode Aktif -->
-      <section class="ls-bento-tile p-4 lg:p-5">
+      <section id="pos-riwayat-section" class="ls-bento-tile p-4 lg:p-5 scroll-mt-20">
         <div class="flex items-center justify-between gap-2 pb-3 border-b border-borderDefault">
           <div>
             <h2 class="text-[15px] font-semibold text-ink">Riwayat Transaksi (${escapeHtml(getPeriodLabel(period))})</h2>
@@ -1080,4 +1080,14 @@ export async function renderKasirPosTab(container, { period, navigate, onMutated
       if (tx) openCancelTxModal(tx, { onDeleted: onMutated });
     });
   });
+
+  if (window.__labasajiScrollTarget === 'pos-riwayat-section') {
+    window.__labasajiScrollTarget = null;
+    const riwayatEl = container.querySelector('#pos-riwayat-section');
+    if (riwayatEl) {
+      window.requestAnimationFrame(() => {
+        riwayatEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+  }
 }

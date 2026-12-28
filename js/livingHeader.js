@@ -7,6 +7,7 @@
 
 import { escapeHtml, formatRupiah, isWithinPeriod, refreshIcons } from './utils.js';
 import { animateNumber, celebrateTarget } from './motionEngine.js';
+import { setKasirSubTab } from './views/kasir.js';
 
 const COLLAPSED_STORAGE_KEY = 'labasaji_living_header_collapsed_v2';
 const MOOD_STORAGE_KEY = 'labasaji_living_header_mood_v1';
@@ -376,13 +377,13 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
 
           <!-- Layer 5: Bottom Edge — Compact Mood Bar (Centered on Mobile; 3-Slot Row on Desktop) -->
           <div class="relative z-10 px-2.5 sm:px-3.5 pb-2.5 sm:pb-3 flex items-end justify-center sm:justify-between gap-2">
-            <!-- Desktop Shortcut 1: Gantungan Nota -> Kasir -->
+            <!-- Desktop Shortcut 1: Gantungan Nota -> Kasir POS (Riwayat Nota) -->
             <button
               type="button"
-              data-living-go="kasir"
+              data-living-go="kasir-riwayat"
               class="hidden sm:inline-flex ls-spring-press relative items-center gap-2 px-2.5 py-2 rounded-[12px] backdrop-blur-md border text-left shadow-sm shrink-0"
               style="background:rgba(255,255,255,0.92); border-color:rgba(15,23,42,0.1);"
-              title="Klik untuk buka Kasir POS"
+              title="Lihat Riwayat Nota Hari Ini di Kasir POS"
             >
               <span class="w-7 h-7 rounded-[8px] bg-brandSoft text-brand flex items-center justify-center shrink-0">
                 <i data-lucide="receipt" class="w-3.5 h-3.5" aria-hidden="true"></i>
@@ -424,13 +425,10 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
                 .join('')}
             </div>
 
-            <!-- Desktop Shortcut 2: Teko Target -> Simulasi -->
-            <button
-              type="button"
-              data-living-go="simulasi"
-              class="hidden sm:inline-flex ls-spring-press items-center gap-2 px-2.5 py-2 rounded-[12px] backdrop-blur-md border text-left shadow-sm shrink-0"
+            <!-- Desktop Indicator 2: Teko Target (Display-Only, Non-Clickable) -->
+            <div
+              class="hidden sm:inline-flex select-none items-center gap-2 px-2.5 py-2 rounded-[12px] backdrop-blur-md border text-left shadow-sm shrink-0"
               style="background:rgba(255,255,255,0.92); border-color:rgba(15,23,42,0.1);"
-              title="Klik untuk buka Target Cuan & BEP"
             >
               <span class="relative w-7 h-7 rounded-[8px] bg-subtle border border-borderDefault overflow-hidden flex items-end justify-center shrink-0">
                 <span class="w-full bg-brand/85 transition-all duration-500" style="height:${Math.max(12, metrics.targetProgress)}%;"></span>
@@ -440,16 +438,17 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
                 <span class="block text-[11px] font-semibold text-ink">Teko Target</span>
                 <span class="block text-[10px] text-brand font-semibold tabular-nums">Tercapai ${metrics.targetProgress}%</span>
               </span>
-            </button>
+            </div>
           </div>
         </div>
 
-        <!-- Mobile-Only Clean 2-Column Shortcut Row Below Illustration (Never blocks artwork!) -->
+        <!-- Mobile-Only Clean 2-Column Row Below Illustration (Never blocks artwork!) -->
         <div class="grid grid-cols-2 gap-2 sm:hidden">
           <button
             type="button"
-            data-living-go="kasir"
+            data-living-go="kasir-riwayat"
             class="ls-spring-press relative flex items-center gap-2 p-2.5 rounded-[12px] bg-subtle/60 border border-borderDefault text-left min-w-0"
+            title="Lihat Riwayat Nota Hari Ini di Kasir POS"
           >
             <span class="w-8 h-8 rounded-[9px] bg-brandSoft text-brand flex items-center justify-center shrink-0">
               <i data-lucide="receipt" class="w-4 h-4" aria-hidden="true"></i>
@@ -460,10 +459,8 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
             </span>
           </button>
 
-          <button
-            type="button"
-            data-living-go="simulasi"
-            class="ls-spring-press flex items-center gap-2 p-2.5 rounded-[12px] bg-subtle/60 border border-borderDefault text-left min-w-0"
+          <div
+            class="select-none flex items-center gap-2 p-2.5 rounded-[12px] bg-subtle/60 border border-borderDefault text-left min-w-0"
           >
             <span class="relative w-8 h-8 rounded-[9px] bg-surface border border-borderDefault overflow-hidden flex items-end justify-center shrink-0">
               <span class="w-full bg-brand/85 transition-all duration-500" style="height:${Math.max(12, metrics.targetProgress)}%;"></span>
@@ -473,7 +470,7 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
               <span class="block text-[11.5px] font-semibold text-ink truncate">Teko Target</span>
               <span class="block text-[10.5px] text-brand font-semibold tabular-nums truncate">Tercapai ${metrics.targetProgress}%</span>
             </span>
-          </button>
+          </div>
         </div>
       </section>
     `;
@@ -510,9 +507,14 @@ export function mountLivingKitchenHeader(mountEl, { settings, transactions = [],
     mountEl.querySelectorAll('[data-living-go]').forEach((el) => {
       const go = () => {
         const target = el.dataset.livingGo;
-        if (target && typeof navigate === 'function') {
-          navigate(target);
+        if (!target || typeof navigate !== 'function') return;
+        if (target === 'kasir' || target === 'kasir-riwayat') {
+          setKasirSubTab('pos');
+          window.__labasajiScrollTarget = 'pos-riwayat-section';
+          navigate('kasir');
+          return;
         }
+        navigate(target);
       };
       el.addEventListener('click', go);
       el.addEventListener('keydown', (e) => {
