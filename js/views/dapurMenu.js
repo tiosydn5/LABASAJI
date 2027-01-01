@@ -27,6 +27,8 @@ import {
 } from '../utils.js';
 import { animateScaleBars, initSlidingPillGroup } from '../motionEngine.js';
 import { openQuickAddIngredientModal } from '../ingredientCatalog.js';
+import { compressMenuPhotoFile } from '../storeExtras.js';
+import { openMenuCatalogModal } from '../menuCatalogPoster.js';
 
 const menuViewState = {
   selectedChannel: 'gofood',
@@ -129,6 +131,10 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
         extraHpp: Math.max(0, safeNum(v.extraHpp, 0)),
       }))
     : [];
+  let draftPhotoDataUrl =
+    typeof existing?.photoDataUrl === 'string' && existing.photoDataUrl.startsWith('data:image/')
+      ? existing.photoDataUrl
+      : null;
   // For brand new menus, auto-apply suggested prices until user manually edits a price field
   const manuallyOverridden = new Set(isEdit ? CHANNEL_ORDER : []);
   let targetMode = 'percent'; // 'percent' (% of HPP) or 'rp' (flat Rp/portion)
@@ -335,6 +341,28 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
               </button>
             </div>
             <div id="menu-variants-list" class="space-y-2"></div>
+          </div>
+
+          <!-- 5. Foto Produk Asli (Opsional — untuk Kasir & Poster Daftar Menu) -->
+          <div class="p-4 rounded-[14px] border border-borderDefault bg-subtle/40 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-[13.5px] font-semibold text-ink">Foto Produk Asli (Opsional)</h3>
+                <p class="text-[11.5px] text-inkMuted">Upload foto asli masakan/minuman Anda untuk ditampilkan di Kasir &amp; Poster Daftar Menu (PNG). Tersimpan 100% lokal.</p>
+              </div>
+              <label for="input-menu-photo" class="ls-btn-secondary !min-h-[34px] text-[12px] px-3 shrink-0 cursor-pointer">
+                <i data-lucide="camera" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+                <span id="menu-photo-upload-label">${draftPhotoDataUrl ? 'Ganti Foto' : 'Upload Foto'}</span>
+                <input id="input-menu-photo" type="file" accept="image/*" class="sr-only" />
+              </label>
+            </div>
+            <div id="menu-photo-preview-wrap" class="${draftPhotoDataUrl ? 'flex' : 'hidden'} items-center gap-3 pt-1">
+              <img id="menu-photo-preview-img" src="${draftPhotoDataUrl ? escapeHtml(draftPhotoDataUrl) : ''}" alt="Preview foto produk" class="w-16 h-16 rounded-[10px] object-cover border border-borderDefault bg-white shrink-0" />
+              <div class="space-y-1">
+                <p class="text-[12px] font-medium text-ink">Foto produk asli terpasang.</p>
+                <button type="button" id="btn-remove-menu-photo" class="text-[11.5px] font-medium text-danger hover:underline">Hapus Foto</button>
+              </div>
+            </div>
           </div>
 
           <div class="pt-3 border-t border-borderDefault flex items-center justify-end gap-2.5">
@@ -738,6 +766,38 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
     renderVariantRows();
   });
 
+  // Optional Real Product Photo Upload/Remove
+  const photoInput = form.querySelector('#input-menu-photo');
+  const photoPreviewWrap = form.querySelector('#menu-photo-preview-wrap');
+  const photoPreviewImg = form.querySelector('#menu-photo-preview-img');
+  const photoUploadLabel = form.querySelector('#menu-photo-upload-label');
+
+  photoInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressMenuPhotoFile(file, { maxSize: 360, quality: 0.82 });
+      draftPhotoDataUrl = compressed;
+      if (photoPreviewImg) photoPreviewImg.src = compressed;
+      photoPreviewWrap?.classList.remove('hidden');
+      photoPreviewWrap?.classList.add('flex');
+      if (photoUploadLabel) photoUploadLabel.textContent = 'Ganti Foto';
+      showToast('Foto produk asli siap disimpan.');
+    } catch (err) {
+      showToast(err?.message || 'Gagal memproses foto produk.', 'danger');
+    } finally {
+      photoInput.value = '';
+    }
+  });
+
+  form.querySelector('#btn-remove-menu-photo')?.addEventListener('click', () => {
+    draftPhotoDataUrl = null;
+    if (photoPreviewImg) photoPreviewImg.src = '';
+    photoPreviewWrap?.classList.add('hidden');
+    photoPreviewWrap?.classList.remove('flex');
+    if (photoUploadLabel) photoUploadLabel.textContent = 'Upload Foto';
+  });
+
   renderVariantRows();
   renderRecipeRows();
   form.querySelector('#menu-name')?.focus();
@@ -782,6 +842,7 @@ function openMenuFormModal(existing, { ingredients, subRecipes, settings, onSave
       portions,
       items: validItems,
       variants: validVariants,
+      photoDataUrl: draftPhotoDataUrl || null,
       packagingCost,
       overheadCost,
       hpp: hppCalc.hpp,
@@ -889,7 +950,22 @@ export async function renderMenuTab(container, { onMutated, onSwitchSubTab, onOp
           </div>
         </div>
 
-        <div class="flex items-center justify-between lg:justify-end gap-2.5">
+        <div class="flex flex-wrap items-center justify-between lg:justify-end gap-2">
+          ${
+            sortedMenus.length > 0
+              ? `
+                <button
+                  type="button"
+                  id="btn-open-menu-catalog"
+                  class="ls-btn-secondary shrink-0 text-[12.5px] px-3"
+                  title="Buat katalog teks WA & poster gambar daftar menu (PNG)"
+                >
+                  <i data-lucide="layout-list" class="w-4 h-4 text-brand" aria-hidden="true"></i>
+                  <span>Poster Menu (WA)</span>
+                </button>
+              `
+              : ''
+          }
           <button
             type="button"
             id="btn-add-menu"
@@ -1088,6 +1164,9 @@ export async function renderMenuTab(container, { onMutated, onSwitchSubTab, onOp
   };
   container.querySelector('#btn-add-menu')?.addEventListener('click', handleAdd);
   container.querySelector('#btn-add-menu-empty')?.addEventListener('click', handleAdd);
+  container.querySelector('#btn-open-menu-catalog')?.addEventListener('click', () => {
+    openMenuCatalogModal({ menus, settings });
+  });
 
   container.querySelectorAll('[data-sop-menu]').forEach((btn) => {
     btn.addEventListener('click', () => {

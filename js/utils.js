@@ -374,6 +374,9 @@ export function refreshIcons() {
  * Zero emoji, zero external CDN assets.
  */
 export function buildMenuThumbnailSvg(menu, { sizeClass = 'w-9 h-9' } = {}) {
+  if (typeof menu?.photoDataUrl === 'string' && menu.photoDataUrl.startsWith('data:image/')) {
+    return `<img src="${escapeHtml(menu.photoDataUrl)}" alt="${escapeHtml(menu?.name || 'Menu')}" class="${sizeClass} rounded-[10px] object-cover border border-borderDefault bg-surface shrink-0 block" loading="lazy" />`;
+  }
   const name = `${menu?.name || ''} ${menu?.category || ''}`.toLowerCase();
 
   // Matcha / Tea / Es Teh

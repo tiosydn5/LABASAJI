@@ -13,7 +13,11 @@ import {
 } from '../opsEngine.js';
 import { safeNum } from '../hppEngine.js';
 import { getStoredQrisImage, openQrisPopupModal } from '../storeExtras.js';
-import { printThermalReceipt } from '../proOps.js';
+import {
+  printThermalReceipt,
+  shareOrDownloadReceiptPng,
+  printReceiptViaWebBluetooth,
+} from '../proOps.js';
 import {
   escapeHtml,
   formatRupiah,
@@ -202,22 +206,29 @@ export function showNotaModal(tx, settings, { title = 'Transaksi Berhasil Disimp
               <i data-lucide="message-circle" class="w-4 h-4" aria-hidden="true"></i>
               <span>Kirim ke WhatsApp</span>
             </a>
-            <button type="button" id="btn-copy-nota-text" class="ls-btn-secondary">
-              <i data-lucide="copy" class="w-4 h-4" aria-hidden="true"></i>
-              <span>Salin Teks Nota</span>
+            <button type="button" id="btn-share-nota-png" class="ls-btn-secondary">
+              <i data-lucide="image" class="w-4 h-4 text-brand" aria-hidden="true"></i>
+              <span>Struk Gambar (Tanpa Watermark)</span>
             </button>
           </div>
 
-          <div class="pt-2.5 border-t border-borderDefault flex flex-wrap items-center justify-between gap-2">
-            <span class="text-[11.5px] font-medium text-inkMuted">Cetak Printer Kasir Thermal:</span>
-            <div class="flex items-center gap-2">
-              <button type="button" data-print-thermal="58mm" class="ls-btn-secondary !min-h-[34px] text-[12px] px-3">
-                <i data-lucide="printer" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
-                <span>Struk 58mm</span>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-borderDefault">
+            <button type="button" id="btn-copy-nota-text" class="ls-btn-ghost !min-h-[34px] text-[12px] px-2.5">
+              <i data-lucide="copy" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span>Salin Teks</span>
+            </button>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" id="btn-print-bt-58" class="ls-btn-secondary !min-h-[34px] text-[12px] px-2.5" title="Cetak langsung ke printer thermal Bluetooth 58mm (Chrome Android/Desktop)">
+                <i data-lucide="bluetooth" class="w-3.5 h-3.5 text-info" aria-hidden="true"></i>
+                <span>Bluetooth 58mm</span>
               </button>
-              <button type="button" data-print-thermal="80mm" class="ls-btn-secondary !min-h-[34px] text-[12px] px-3">
+              <button type="button" data-print-thermal="58mm" class="ls-btn-secondary !min-h-[34px] text-[12px] px-2.5">
                 <i data-lucide="printer" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
-                <span>Struk 80mm</span>
+                <span>58mm</span>
+              </button>
+              <button type="button" data-print-thermal="80mm" class="ls-btn-secondary !min-h-[34px] text-[12px] px-2.5">
+                <i data-lucide="printer" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+                <span>80mm</span>
               </button>
             </div>
           </div>
@@ -233,6 +244,39 @@ export function showNotaModal(tx, settings, { title = 'Transaksi Berhasil Disimp
       showToast('Teks nota disalin ke clipboard.');
     } catch {
       showToast('Gagal menyalin teks nota.', 'warning');
+    }
+  });
+  modal.querySelector('#btn-share-nota-png')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const res = await shareOrDownloadReceiptPng(tx, settings);
+      if (res?.cancelled) return;
+      if (res?.method === 'share') {
+        showToast('Struk gambar bersih siap dikirim ke WhatsApp pembeli.');
+      } else {
+        showToast('Struk gambar PNG (tanpa watermark) berhasil diunduh.');
+      }
+    } catch (err) {
+      showToast(err?.message || 'Gagal membuat struk gambar PNG.', 'danger');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  modal.querySelector('#btn-print-bt-58')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const res = await printReceiptViaWebBluetooth(tx, settings);
+      showToast(`Struk terkirim ke ${res.deviceName}.`);
+    } catch (err) {
+      if (err && err.name === 'NotFoundError') {
+        // User cancelled Bluetooth device picker
+        return;
+      }
+      showToast(err?.message || 'Gagal mencetak via Bluetooth.', 'warning');
+    } finally {
+      btn.disabled = false;
     }
   });
   modal.querySelectorAll('[data-print-thermal]').forEach((btn) => {

@@ -63,8 +63,15 @@ const bepState = {
   customAvgPrice: '',
 };
 
+const expansionState = {
+  planName: 'Tambah 1 Karyawan / Barista',
+  extraMonthlyCost: 2200000,
+  customAvgProfit: '',
+  customAvgPrice: '',
+};
+
 export function setSimulasiSubTab(tab) {
-  if (['promo', 'bundling', 'bep', 'borongan'].includes(tab)) {
+  if (['promo', 'bundling', 'bep', 'borongan', 'ekspansi'].includes(tab)) {
     activeSimTab = tab;
   }
 }
@@ -1001,6 +1008,248 @@ function renderBepSubTab(container, { menus, transactions, settings, onDataChang
 }
 
 /**
+ * Sub-Tab 5: Simulator Ekspansi ("Kuat Nambah Karyawan / Sewa Ruko?")
+ */
+function renderExpansionSubTab(container, { menus, transactions, settings }) {
+  const openDays = Math.max(1, Math.min(31, Math.round(safeNum(settings?.openDaysMonthly, 25))));
+  const currentFixed = Math.max(0, Math.round(safeNum(settings?.fixedCostsMonthly, 3500000)));
+
+  // Auto-estimate average profit & selling price from existing menus
+  let autoProfit = 8000;
+  let autoPrice = 20000;
+  if (menus.length > 0) {
+    const metrics = menus.map((m) => calculateMenuMargin(m, 'offline', settings));
+    const valid = metrics.filter((x) => x.price > 0);
+    if (valid.length > 0) {
+      autoProfit = Math.max(1000, Math.round(valid.reduce((s, x) => s + Math.max(0, x.netProfit), 0) / valid.length));
+      autoPrice = Math.max(1000, Math.round(valid.reduce((s, x) => s + x.price, 0) / valid.length));
+    }
+  }
+
+  // Estimate actual average daily portions sold from recorded transactions (last 30 days)
+  const nowMs = Date.now();
+  const recent30 = (transactions || []).filter((tx) => {
+    const ms = new Date(tx.date).getTime();
+    return Number.isFinite(ms) && nowMs - ms <= 30 * 24 * 60 * 60 * 1000;
+  });
+  const activeDayKeys = new Set(recent30.map((tx) => new Date(tx.date).toISOString().slice(0, 10)));
+  const totalRecentPortions = recent30.reduce(
+    (sum, tx) => sum + (tx.items || []).reduce((s, i) => s + Math.max(0, safeNum(i.qty, 0)), 0),
+    0
+  );
+  const avgActualDailyPortions =
+    activeDayKeys.size > 0 ? Math.round(totalRecentPortions / activeDayKeys.size) : 0;
+
+  const avgProfitVal = expansionState.customAvgProfit !== '' ? safeNum(expansionState.customAvgProfit, autoProfit) : autoProfit;
+  const avgPriceVal = expansionState.customAvgPrice !== '' ? safeNum(expansionState.customAvgPrice, autoPrice) : autoPrice;
+
+  const computeExp = ({ extraMonthly, profitPerPortion, pricePerPortion, days }) => {
+    const cleanExtra = Math.max(0, Math.round(safeNum(extraMonthly, 0)));
+    const cleanDays = Math.max(1, Math.min(31, Math.round(safeNum(days, 25))));
+    const cleanProfit = Math.max(100, Math.round(safeNum(profitPerPortion, 1000)));
+    const cleanPrice = Math.max(100, Math.round(safeNum(pricePerPortion, 5000)));
+
+    const extraDailyCost = Math.round(cleanExtra / cleanDays);
+    const extraPortionsDaily = Math.ceil(extraDailyCost / cleanProfit);
+    const extraRevenueDaily = extraPortionsDaily * cleanPrice;
+
+    const currentBepDaily = Math.ceil((currentFixed / cleanDays) / cleanProfit);
+    const newTotalBepDaily = Math.ceil(((currentFixed + cleanExtra) / cleanDays) / cleanProfit);
+
+    return {
+      cleanExtra,
+      cleanDays,
+      extraDailyCost,
+      extraPortionsDaily,
+      extraRevenueDaily,
+      currentBepDaily,
+      newTotalBepDaily,
+    };
+  };
+
+  const res = computeExp({
+    extraMonthly: expansionState.extraMonthlyCost,
+    profitPerPortion: avgProfitVal,
+    pricePerPortion: avgPriceVal,
+    days: openDays,
+  });
+
+  const presets = [
+    { label: '+1 Karyawan / Barista', cost: 2200000 },
+    { label: 'Sewa Ruko / Booth', cost: 3000000 },
+    { label: 'Karyawan + Sewa', cost: 5200000 },
+  ];
+
+  container.innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- LEFT (5 col): Input Rencana Ekspansi -->
+      <section class="ls-bento-tile p-5 lg:col-span-5 space-y-4">
+        <div>
+          <h2 class="text-[15.5px] font-semibold text-ink">Uji Kuat Nambah Karyawan / Sewa Tempat</h2>
+          <p class="text-[12px] text-inkMuted mt-0.5">
+            Hitung berapa tambahan porsi/cup per hari yang wajib terjual agar rencana ekspansi tidak bikin boncos.
+          </p>
+        </div>
+
+        <div class="space-y-1.5">
+          <span class="block text-[11.5px] font-semibold text-inkSecondary">Pilih Skenario Cepat:</span>
+          <div class="flex flex-wrap gap-1.5">
+            ${presets
+              .map(
+                (p) => `
+                  <button
+                    type="button"
+                    data-exp-preset-name="${escapeHtml(p.label)}"
+                    data-exp-preset-cost="${p.cost}"
+                    class="px-2.5 py-1.5 rounded-[9px] border border-borderDefault bg-subtle/60 hover:border-brand hover:bg-brandSoft/50 text-[11.5px] font-medium text-ink transition-colors tabular-nums"
+                  >
+                    ${escapeHtml(p.label)} (${formatRupiah(p.cost)})
+                  </button>
+                `
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label for="exp-plan-name" class="block text-[12px] font-medium text-inkSecondary mb-1">Nama Rencana</label>
+            <input id="exp-plan-name" type="text" value="${escapeHtml(expansionState.planName)}" class="ls-input" placeholder="Contoh: Tambah 1 Kasir / Sewa Booth" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="exp-extra-cost" class="block text-[12px] font-medium text-inkSecondary mb-1">Tambahan Biaya / Bulan (Rp)</label>
+              <input id="exp-extra-cost" type="number" min="0" step="100000" value="${expansionState.extraMonthlyCost}" class="ls-input tabular-nums font-semibold" />
+            </div>
+            <div>
+              <label for="exp-open-days" class="block text-[12px] font-medium text-inkSecondary mb-1">Hari Buka / Bulan</label>
+              <input id="exp-open-days" type="number" min="1" max="31" value="${openDays}" class="ls-input tabular-nums" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="exp-avg-profit" class="block text-[12px] font-medium text-inkSecondary mb-1">Rata-rata Profit / Porsi (Rp)</label>
+              <input id="exp-avg-profit" type="number" min="500" step="500" value="${avgProfitVal}" class="ls-input tabular-nums" />
+            </div>
+            <div>
+              <label for="exp-avg-price" class="block text-[12px] font-medium text-inkSecondary mb-1">Rata-rata Harga Jual (Rp)</label>
+              <input id="exp-avg-price" type="number" min="1000" step="500" value="${avgPriceVal}" class="ls-input tabular-nums" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT (7 col): Hasil Analisis Kelayakan Ekspansi -->
+      <section class="ls-bento-tile p-5 lg:col-span-7 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-borderDefault">
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-brand">Hasil Simulasi Ekspansi</p>
+            <h3 id="exp-res-title" class="text-[16px] font-bold text-ink mt-0.5">${escapeHtml(expansionState.planName || 'Rencana Ekspansi')}</h3>
+          </div>
+          <span class="ls-pill ls-pill-neutral tabular-nums">Biaya tetap lama: ${formatRupiah(currentFixed)}/bln</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
+          <div class="p-3.5 rounded-[12px] border border-[#A7F3D0] bg-brandSoft/45">
+            <p class="text-[11px] font-semibold uppercase text-brand">Wajib Tambah Jual</p>
+            <p id="exp-res-portions" class="text-[24px] font-bold text-brand leading-tight mt-1">+${formatNumber(res.extraPortionsDaily)} <span class="text-[12px] font-medium">porsi/hr</span></p>
+            <p class="text-[11px] text-inkSecondary mt-0.5">Minimal agar balik modal biaya baru</p>
+          </div>
+          <div class="p-3.5 rounded-[12px] border border-borderDefault bg-subtle/50">
+            <p class="text-[11px] font-semibold uppercase text-inkMuted">Beban Harian Baru</p>
+            <p id="exp-res-daily-cost" class="text-[20px] font-bold text-ink leading-tight mt-1">+${formatRupiah(res.extraDailyCost)}</p>
+            <p class="text-[11px] text-inkMuted mt-0.5">Tambahan biaya per hari buka</p>
+          </div>
+          <div class="p-3.5 rounded-[12px] border border-borderDefault bg-subtle/50">
+            <p class="text-[11px] font-semibold uppercase text-inkMuted">Tambahan Omzet / Hari</p>
+            <p id="exp-res-daily-rev" class="text-[20px] font-bold text-ink leading-tight mt-1">+${formatRupiah(res.extraRevenueDaily)}</p>
+            <p class="text-[11px] text-inkMuted mt-0.5">Target omzet harian tambahan</p>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-[12px] border border-borderDefault bg-surface space-y-2 text-[12.5px] tabular-nums">
+          <div class="flex items-center justify-between">
+            <span class="text-inkSecondary">BEP Harian Saat Ini (Biaya Lama)</span>
+            <strong id="exp-res-old-bep" class="text-ink">${formatNumber(res.currentBepDaily)} porsi / hari</strong>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-inkSecondary">BEP Harian Baru (Setelah Ekspansi)</span>
+            <strong id="exp-res-new-bep" class="text-brand">${formatNumber(res.newTotalBepDaily)} porsi / hari</strong>
+          </div>
+          ${
+            avgActualDailyPortions > 0
+              ? `
+                <div class="pt-2 border-t border-borderDefault flex items-center justify-between">
+                  <span class="text-inkSecondary">Rata-rata Penjualan Aktual Anda</span>
+                  <strong class="text-ink">${formatNumber(avgActualDailyPortions)} porsi / hari</strong>
+                </div>
+              `
+              : ''
+          }
+        </div>
+
+        <div id="exp-verdict-box" class="p-3.5 rounded-[12px] border border-borderDefault bg-subtle/50 text-[12px] text-inkSecondary leading-relaxed">
+          ${
+            avgActualDailyPortions >= res.newTotalBepDaily && avgActualDailyPortions > 0
+              ? `<strong class="text-brand">Kuat untuk Ekspansi:</strong> Rata-rata penjualan aktual Anda (${formatNumber(avgActualDailyPortions)} porsi/hari) sudah melampaui BEP baru (${formatNumber(res.newTotalBepDaily)} porsi/hari).`
+              : `Pastikan lokasi/staf baru minimal bisa mendatangkan tambahan <strong class="text-ink">+${formatNumber(res.extraPortionsDaily)} porsi/hari</strong> (total <strong class="text-ink">${formatNumber(res.newTotalBepDaily)} porsi/hari</strong>) agar profit bersih owner tidak berkurang.`
+          }
+        </div>
+      </section>
+    </div>
+  `;
+
+  const nameInp = container.querySelector('#exp-plan-name');
+  const costInp = container.querySelector('#exp-extra-cost');
+  const daysInp = container.querySelector('#exp-open-days');
+  const profInp = container.querySelector('#exp-avg-profit');
+  const priceInp = container.querySelector('#exp-avg-price');
+
+  const updateLive = () => {
+    expansionState.planName = nameInp?.value || '';
+    expansionState.extraMonthlyCost = Math.max(0, Math.round(safeNum(costInp?.value, 0)));
+    const next = computeExp({
+      extraMonthly: expansionState.extraMonthlyCost,
+      profitPerPortion: profInp?.value,
+      pricePerPortion: priceInp?.value,
+      days: daysInp?.value,
+    });
+    container.querySelector('#exp-res-title').textContent = expansionState.planName || 'Rencana Ekspansi';
+    container.querySelector('#exp-res-portions').innerHTML = `+${formatNumber(next.extraPortionsDaily)} <span class="text-[12px] font-medium">porsi/hr</span>`;
+    container.querySelector('#exp-res-daily-cost').textContent = `+${formatRupiah(next.extraDailyCost)}`;
+    container.querySelector('#exp-res-daily-rev').textContent = `+${formatRupiah(next.extraRevenueDaily)}`;
+    container.querySelector('#exp-res-old-bep').textContent = `${formatNumber(next.currentBepDaily)} porsi / hari`;
+    container.querySelector('#exp-res-new-bep').textContent = `${formatNumber(next.newTotalBepDaily)} porsi / hari`;
+
+    const verdictEl = container.querySelector('#exp-verdict-box');
+    if (verdictEl) {
+      verdictEl.innerHTML =
+        avgActualDailyPortions >= next.newTotalBepDaily && avgActualDailyPortions > 0
+          ? `<strong class="text-brand">Kuat untuk Ekspansi:</strong> Rata-rata penjualan aktual Anda (${formatNumber(avgActualDailyPortions)} porsi/hari) sudah melampaui BEP baru (${formatNumber(next.newTotalBepDaily)} porsi/hari).`
+          : `Pastikan lokasi/staf baru minimal bisa mendatangkan tambahan <strong class="text-ink">+${formatNumber(next.extraPortionsDaily)} porsi/hari</strong> (total <strong class="text-ink">${formatNumber(next.newTotalBepDaily)} porsi/hari</strong>) agar profit bersih owner tidak berkurang.`;
+    }
+  };
+
+  [nameInp, costInp, daysInp, profInp, priceInp].forEach((inp) => {
+    inp?.addEventListener('input', () => {
+      if (inp === profInp) expansionState.customAvgProfit = inp.value;
+      if (inp === priceInp) expansionState.customAvgPrice = inp.value;
+      updateLive();
+    });
+  });
+
+  container.querySelectorAll('[data-exp-preset-cost]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (nameInp) nameInp.value = btn.dataset.expPresetName || '';
+      if (costInp) costInp.value = btn.dataset.expPresetCost || '0';
+      updateLive();
+    });
+  });
+}
+
+/**
  * Main Simulasi View Controller
  */
 export async function renderSimulasiView(container, { onDataChanged, onOpenUpgrade }) {
@@ -1017,6 +1266,7 @@ export async function renderSimulasiView(container, { onDataChanged, onOpenUpgra
     { id: 'promo', label: 'Promo & Diskon', proOnly: false },
     { id: 'bundling', label: 'Bundling', proOnly: true },
     { id: 'bep', label: 'Target & BEP', proOnly: false },
+    { id: 'ekspansi', label: 'Ekspansi / Staf', proOnly: false },
     { id: 'borongan', label: 'Borongan / Katering', proOnly: true },
   ];
 
@@ -1029,7 +1279,7 @@ export async function renderSimulasiView(container, { onDataChanged, onOpenUpgra
             Simulasi Bisnis &amp; Keputusan Harga
           </h1>
           <p class="text-[13px] text-inkMuted mt-0.5">
-            Uji promo, paket bundling, target BEP harian, hingga kebutuhan belanja katering sebelum jalan.
+            Uji promo, paket bundling, target BEP harian, simulasi tambah staf/sewa, hingga katering sebelum jalan.
           </p>
         </div>
 
@@ -1112,6 +1362,8 @@ export async function renderSimulasiView(container, { onDataChanged, onOpenUpgra
     }
   } else if (activeSimTab === 'bep') {
     renderBepSubTab(subEl, { menus, transactions, settings, onDataChanged });
+  } else if (activeSimTab === 'ekspansi') {
+    renderExpansionSubTab(subEl, { menus, transactions, settings });
   } else {
     if (!proActive) {
       renderProFeatureLockCard(subEl, {

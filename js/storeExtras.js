@@ -5,6 +5,7 @@
  * Strictly additive — does not modify IndexedDB schema, license storage, or core POS flows.
  */
 
+import { shareOrDownloadBackupJSON } from './db.js';
 import {
   escapeHtml,
   formatRupiah,
@@ -484,6 +485,25 @@ export function openDailyClosingModal({ settings, transactions = [], expenses = 
             <span>Salin Teks</span>
           </button>
         </div>
+
+        <!-- 1-Click Local Data Safety Reminder on Closing -->
+        <div class="p-3.5 rounded-[12px] border border-borderDefault bg-subtle/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="flex items-start gap-2.5 min-w-0">
+            <span class="w-8 h-8 rounded-[9px] bg-brandSoft text-brand flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="shield-check" class="w-4 h-4" aria-hidden="true"></i>
+            </span>
+            <div class="min-w-0">
+              <p class="text-[12.5px] font-semibold text-ink">Sekalian Amankan Data Hari Ini?</p>
+              <p class="text-[11px] text-inkMuted leading-snug mt-0.5">
+                Kirim file backup <code class="text-inkSecondary">.json</code> ke chat WA sendiri atau Google Drive agar aman meski HP ganti.
+              </p>
+            </div>
+          </div>
+          <button type="button" id="btn-closing-backup-now" class="ls-btn-secondary !min-h-[36px] text-[12px] px-3 shrink-0 whitespace-nowrap">
+            <i data-lucide="share-2" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+            <span>Backup ke WA / Drive</span>
+          </button>
+        </div>
       </div>
     </div>
   `;
@@ -511,6 +531,27 @@ export function openDailyClosingModal({ settings, transactions = [], expenses = 
     }
   });
 
+  modal.querySelector('#btn-closing-backup-now')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const res = await shareOrDownloadBackupJSON({ preferShare: true });
+      if (res?.cancelled) {
+        btn.disabled = false;
+        return;
+      }
+      if (res?.method === 'share') {
+        showToast('File backup siap dikirim ke chat WA sendiri atau Google Drive.');
+      } else {
+        showToast('File backup .json tersimpan! Kirim salinannya ke WA sendiri atau Google Drive agar aman.');
+      }
+    } catch (err) {
+      showToast(err?.message || 'Gagal membuat file backup.', 'danger');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   modal.querySelector('[data-close-closing]')?.addEventListener('click', closeModal);
   modal.onclick = (e) => {
     if (e.target === modal) closeModal();
@@ -520,4 +561,59 @@ export function openDailyClosingModal({ settings, transactions = [], expenses = 
   };
   document.addEventListener('keydown', escHandler);
   modal._escHandler = escHandler;
+}
+
+/**
+ * Client-side square-cropped JPEG compression for real owner-uploaded Menu product photos.
+ * Lightweight (~25-45 KB) so IndexedDB & JSON backups stay fast and offline-first.
+ */
+export function compressMenuPhotoFile(file, { maxSize = 360, quality = 0.82 } = {}) {
+  return new Promise((resolve, reject) => {
+    if (!file || !String(file.type || '').startsWith('image/')) {
+      reject(new Error('Pilih file foto produk yang valid (JPG, PNG, atau WebP).'));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Gagal membaca file foto produk.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('File foto produk tidak dapat diproses.'));
+      img.onload = () => {
+        try {
+          const origW = img.naturalWidth || img.width;
+          const origH = img.naturalHeight || img.height;
+          if (!origW || !origH) {
+            reject(new Error('Dimensi foto produk tidak valid.'));
+            return;
+          }
+
+          // Center-crop square for uniform clean product cards & menu posters
+          const side = Math.min(origW, origH);
+          const sx = Math.round((origW - side) / 2);
+          const sy = Math.round((origH - side) / 2);
+          const target = Math.min(maxSize, side);
+
+          const canvas = document.createElement('canvas');
+          canvas.width = target;
+          canvas.height = target;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            reject(new Error('Browser tidak mendukung pemrosesan gambar.'));
+            return;
+          }
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, target, target);
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, target, target);
+
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        } catch {
+          reject(new Error('Gagal mengompresi foto produk.'));
+        }
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
 }
