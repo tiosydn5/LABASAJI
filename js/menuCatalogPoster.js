@@ -67,6 +67,37 @@ function loadImg(src) {
   });
 }
 
+function getCategorySortPriority(catName) {
+  const c = String(catName || '').toLowerCase().trim();
+  // Always put Additional / Add-on / Topping / Extra / Lainnya at the very end
+  if (
+    c.includes('additional') ||
+    c.includes('add-on') ||
+    c.includes('addon') ||
+    c.includes('tambahan') ||
+    c.includes('topping') ||
+    c.includes('extra') ||
+    c.includes('ekstra') ||
+    c.includes('lainnya') ||
+    c.includes('other')
+  ) {
+    return 99;
+  }
+  if (c.includes('non-coffee') || c.includes('non coffee') || c.includes('tea') || c.includes('teh') || c.includes('matcha') || c.includes('jus')) {
+    return 20;
+  }
+  if (c.includes('coffee') || c.includes('kopi') || c.includes('signature') || c.includes('espresso') || c.includes('minuman') || c.includes('drink')) {
+    return 10;
+  }
+  if (c.includes('food') || c.includes('makanan') || c.includes('rice') || c.includes('nasi') || c.includes('ayam') || c.includes('mie') || c.includes('paket') || c.includes('main')) {
+    return 30;
+  }
+  if (c.includes('snack') || c.includes('cemilan') || c.includes('pastry') || c.includes('bakery') || c.includes('roti') || c.includes('kue') || c.includes('dessert')) {
+    return 40;
+  }
+  return 50;
+}
+
 function groupMenusByCategory(menus = []) {
   const map = new Map();
   [...menus]
@@ -76,7 +107,11 @@ function groupMenusByCategory(menus = []) {
       if (!map.has(cat)) map.set(cat, []);
       map.get(cat).push(m);
     });
-  return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0], 'id'));
+  return Array.from(map.entries()).sort((a, b) => {
+    const diff = getCategorySortPriority(a[0]) - getCategorySortPriority(b[0]);
+    if (diff !== 0) return diff;
+    return a[0].localeCompare(b[0], 'id');
+  });
 }
 
 export function buildWhatsAppMenuCatalogText({ menus = [], settings = {}, channelKey = 'offline', tagline = '' } = {}) {
