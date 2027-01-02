@@ -1,9 +1,12 @@
 /**
  * LabaSaji Menu Catalog & Poster Generator (100% Zero-Server, Client-Side Canvas)
  * - Generates clean WhatsApp text catalog ready to copy/share to WA Status or PO groups.
- * - Generates high-resolution PNG Menu Posters (9:16 WA Status/IG Story & 4:5 Feed/Brochure).
+ * - Generates high-resolution PNG Menu Posters in 2 styles:
+ *   1. "Papan Menu Kafe (3 Kolom)" [DEFAULT]: 3-column category grid, compact "12k" prices,
+ *      organic torn-ink top corners, bottom full-bleed real product photo strip (up to 4 photos),
+ *      and floating WhatsApp pill badge.
+ *   2. "Kartu 1 Kolom": Clean Emerald editorial card for smaller menus (3–6 items).
  * - 100% Honest Visuals: Displays ONLY real product photos uploaded by the owner (optional).
- *   When no photos are uploaded, renders an ultra-clean Editorial Café Menu Board (ZERO fake AI images).
  */
 
 import { safeNum } from './hppEngine.js';
@@ -23,6 +26,32 @@ function getPrice(menu, channelKey) {
   const p = safeNum(menu?.prices?.[channelKey], 0);
   if (p > 0) return p;
   return safeNum(menu?.prices?.offline, 0);
+}
+
+/**
+ * Format price in authentic Indonesian café shorthand (e.g. 12000 -> "12k", 12500 -> "12.5k").
+ */
+function formatShortPrice(amount) {
+  const n = Math.max(0, Math.round(safeNum(amount, 0)));
+  if (n >= 1000) {
+    const k = n / 1000;
+    const str = Number.isInteger(k) ? String(k) : k.toFixed(1).replace(/\.0$/, '');
+    return `${str}k`;
+  }
+  return String(n);
+}
+
+/**
+ * Format phone nicely for poster pill (e.g. "6281234567890" -> "0812-3456-7890").
+ */
+function formatDisplayPhone(rawPhone) {
+  let digits = String(rawPhone || '').replace(/\D/g, '');
+  if (!digits) return '0812-3456-7890';
+  if (digits.startsWith('62')) digits = `0${digits.slice(2)}`;
+  if (digits.length >= 10 && digits.length <= 13) {
+    return `${digits.slice(0, 4)}-${digits.slice(4, 8)}-${digits.slice(8)}`;
+  }
+  return digits;
 }
 
 function loadImg(src) {
@@ -79,17 +108,373 @@ export function buildWhatsAppMenuCatalogText({ menus = [], settings = {}, channe
 
   lines.push(``, `--------------------------------`);
   if (phone) {
-    lines.push(`Pesan via WhatsApp: ${phone}`);
+    lines.push(`Pesan via WhatsApp: ${formatDisplayPhone(phone)}`);
   }
   lines.push(`Siap dipesan hari ini! Terima kasih.`);
   return lines.join('\n');
 }
 
 /**
- * Render high-resolution Editorial Menu Poster onto an HTML5 Canvas.
- * Supports 9:16 (1080x1920 WA Status/IG Story) and 4:5 (1080x1350 Feed/Brochure).
+ * Draw decorative torn-paper ink corners (top-left & top-right) matching the Café Board aesthetic.
  */
-export async function renderMenuPosterToCanvas(
+function drawTornInkCorners(ctx, W) {
+  const drawLeftCorner = (pts, fill) => {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    pts.forEach(([x, y]) => ctx.lineTo(x, y));
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+
+  const drawRightCorner = (pts, fill) => {
+    ctx.beginPath();
+    ctx.moveTo(W, 0);
+    pts.forEach(([x, y]) => ctx.lineTo(W - x, y));
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+
+  // Outer soft gray torn-paper lip
+  const outerPts = [
+    [325, 0],
+    [296, 36],
+    [268, 52],
+    [244, 86],
+    [216, 118],
+    [196, 134],
+    [152, 116],
+    [122, 134],
+    [82, 124],
+    [54, 152],
+    [36, 186],
+    [16, 224],
+    [0, 248],
+  ];
+  // White torn edge highlight
+  const midPts = [
+    [306, 0],
+    [276, 30],
+    [248, 48],
+    [224, 80],
+    [202, 108],
+    [182, 122],
+    [144, 104],
+    [114, 120],
+    [76, 112],
+    [44, 140],
+    [22, 174],
+    [0, 212],
+  ];
+  // Deep black ink fill
+  const innerPts = [
+    [292, 0],
+    [264, 24],
+    [238, 44],
+    [212, 74],
+    [194, 98],
+    [176, 110],
+    [140, 92],
+    [110, 108],
+    [74, 100],
+    [40, 126],
+    [16, 158],
+    [0, 188],
+  ];
+
+  drawLeftCorner(outerPts, '#8E8E93');
+  drawLeftCorner(midPts, '#F4F4F5');
+  drawLeftCorner(innerPts, '#09090B');
+
+  drawRightCorner(outerPts, '#8E8E93');
+  drawRightCorner(midPts, '#F4F4F5');
+  drawRightCorner(innerPts, '#09090B');
+}
+
+/**
+ * Draw crisp vector WhatsApp green badge icon inside Canvas.
+ */
+function drawWhatsAppIcon(ctx, x, y, size) {
+  ctx.save();
+  // Green rounded square
+  ctx.fillStyle = '#25D366';
+  ctx.beginPath();
+  ctx.roundRect(x, y, size, size, size * 0.24);
+  ctx.fill();
+
+  const cx = x + size / 2;
+  const cy = y + size / 2;
+  const r = size * 0.33;
+
+  // White speech bubble ring
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = size * 0.085;
+  ctx.beginPath();
+  ctx.arc(cx, cy - size * 0.02, r, Math.PI * 0.72, Math.PI * 2.52);
+  ctx.stroke();
+
+  // Speech bubble tail (bottom-left)
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.72, cy + r * 0.56);
+  ctx.lineTo(cx - r * 1.05, cy + r * 1.02);
+  ctx.lineTo(cx - r * 0.35, cy + r * 0.86);
+  ctx.closePath();
+  ctx.fill();
+
+  // Crisp phone handset inside bubble
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = size * 0.09;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(cx + size * 0.02, cy - size * 0.03, r * 0.44, Math.PI * 0.22, Math.PI * 0.88);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Draw a single menu line with regular name + bold shorthand price (e.g. "Americano 12k")
+ * supporting 'left', 'center', or 'right' alignment cleanly.
+ */
+function drawCafeMenuItemLine(ctx, { name, priceStr, x, y, align, fontSize, maxWidth }) {
+  const regularFont = `400 ${fontSize}px Poppins, system-ui, sans-serif`;
+  const boldFont = `700 ${fontSize}px Poppins, system-ui, sans-serif`;
+
+  ctx.font = boldFont;
+  const priceText = ` ${priceStr}`;
+  const priceW = ctx.measureText(priceText).width;
+
+  ctx.font = regularFont;
+  let cleanName = String(name || 'Menu').trim();
+  const availNameW = Math.max(60, maxWidth - priceW);
+  while (cleanName.length > 4 && ctx.measureText(cleanName).width > availNameW) {
+    cleanName = `${cleanName.slice(0, -2)}…`;
+  }
+  const nameW = ctx.measureText(cleanName).width;
+  const totalW = nameW + priceW;
+
+  let startX = x;
+  if (align === 'center') startX = x - totalW / 2;
+  else if (align === 'right') startX = x - totalW;
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#18181B';
+  ctx.font = regularFont;
+  ctx.fillText(cleanName, startX, y);
+
+  ctx.fillStyle = '#09090B';
+  ctx.font = boldFont;
+  ctx.fillText(priceText, startX + nameW, y);
+}
+
+/**
+ * STYLE 1 (DEFAULT): Papan Menu Kafe 3-Kolom (User's Custom Café Board Template)
+ */
+async function renderCafe3ColPoster(
+  canvas,
+  { menus = [], settings = {}, channelKey = 'offline', format = 'feed', tagline = '', showRealPhotos = true } = {}
+) {
+  const W = 1080;
+  const H = format === 'story' ? 1920 : 1350;
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  const bizName = String(settings?.businessName || 'Usaha Kuliner').trim().toUpperCase();
+  const phoneDisplay = formatDisplayPhone(settings?.phone || '');
+  const storedLogo = getStoredBusinessLogo();
+  const logoImg = await loadImg(storedLogo);
+
+  // Collect up to 4 real owner-uploaded product photos for the bottom horizontal strip
+  const realPhotos = [];
+  if (showRealPhotos) {
+    for (const m of menus) {
+      if (m.photoDataUrl && realPhotos.length < 4) {
+        const img = await loadImg(m.photoDataUrl);
+        if (img) realPhotos.push(img);
+      }
+    }
+  }
+  const hasPhotoStrip = realPhotos.length > 0;
+
+  // Pure white canvas
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, W, H);
+
+  // Top-left & top-right torn ink corners
+  drawTornInkCorners(ctx, W);
+
+  // Header block
+  let y = 78;
+  if (logoImg) {
+    const maxLogo = 64;
+    const ratio = Math.min(maxLogo / logoImg.width, maxLogo / logoImg.height, 1);
+    const lw = Math.round(logoImg.width * ratio);
+    const lh = Math.round(logoImg.height * ratio);
+    ctx.drawImage(logoImg, (W - lw) / 2, y - 34, lw, lh);
+    y += lh + 10;
+  }
+
+  // "Daftar Menu" outlined bold serif subtitle
+  ctx.textAlign = 'center';
+  ctx.font = '700 42px Georgia, "Times New Roman", serif';
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#09090B';
+  ctx.lineJoin = 'round';
+  ctx.strokeText('Daftar Menu', W / 2, y);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('Daftar Menu', W / 2, y);
+
+  y += 88;
+
+  // Big Bold Serif Business Name
+  let titleSize = 78;
+  ctx.font = `700 ${titleSize}px Georgia, "Times New Roman", serif`;
+  while (titleSize > 42 && ctx.measureText(bizName).width > W - 260) {
+    titleSize -= 4;
+    ctx.font = `700 ${titleSize}px Georgia, "Times New Roman", serif`;
+  }
+  ctx.fillStyle = '#09090B';
+  ctx.fillText(bizName, W / 2, y);
+
+  y += 56;
+
+  // Opening hours / Tagline
+  const channelSuffix = channelKey !== 'offline' ? ` • Harga ${getChannelLabel(channelKey)}` : '';
+  const subText = `${(tagline || 'Buka setiap hari • 09:00 - 22:00').trim()}${channelSuffix}`;
+  ctx.font = '400 30px Poppins, system-ui, sans-serif';
+  ctx.fillStyle = '#18181B';
+  ctx.fillText(subText.slice(0, 56), W / 2, y);
+
+  y += 74;
+
+  // Reserve bottom space for Floating WhatsApp Pill + optional Real Photo Strip
+  const pillH = 104;
+  const pillBottomMargin = format === 'story' ? 72 : 44;
+  const pillY = H - pillBottomMargin - pillH;
+  const stripH = hasPhotoStrip ? (format === 'story' ? 270 : 196) : 0;
+  const stripGap = hasPhotoStrip ? 38 : 0;
+  const stripY = pillY - stripGap - stripH;
+  const maxGridBottomY = hasPhotoStrip ? stripY - 26 : pillY - 34;
+
+  // 3-Column Category Grid
+  const groups = groupMenusByCategory(menus);
+  const padX = 44;
+  const colWidth = (W - padX * 2 - 48) / 3;
+  const colAnchors = [
+    { x: padX, align: 'left' },
+    { x: W / 2, align: 'center' },
+    { x: W - padX, align: 'right' },
+  ];
+
+  const totalItems = menus.length;
+  const dense = totalItems > 18 && format === 'feed';
+  const catFontSize = dense ? 34 : 40;
+  const itemFontSize = dense ? 23 : 27;
+  const lineH = dense ? 32 : 38;
+  const rowGap = dense ? 38 : 54;
+
+  // Chunk categories into rows of 3
+  for (let rowStart = 0; rowStart < groups.length; rowStart += 3) {
+    if (y + catFontSize + lineH > maxGridBottomY) break;
+
+    const rowGroups = groups.slice(rowStart, rowStart + 3);
+    let maxRowHeight = 0;
+
+    rowGroups.forEach(([catName, items], colIdx) => {
+      // Match template: 1-item row centered; 2-item row left + center; 3-item row left + center + right
+      const anchor = rowGroups.length === 1 ? colAnchors[1] : colAnchors[colIdx];
+      let curY = y;
+
+      ctx.textAlign = anchor.align;
+      ctx.fillStyle = '#09090B';
+      ctx.font = `700 ${catFontSize}px Georgia, "Times New Roman", serif`;
+      ctx.fillText(catName.slice(0, 18), anchor.x, curY);
+      curY += lineH + 6;
+
+      for (const m of items) {
+        if (curY > maxGridBottomY) break;
+        drawCafeMenuItemLine(ctx, {
+          name: m.name,
+          priceStr: formatShortPrice(getPrice(m, channelKey)),
+          x: anchor.x,
+          y: curY,
+          align: anchor.align,
+          fontSize: itemFontSize,
+          maxWidth: colWidth,
+        });
+        curY += lineH;
+      }
+
+      const usedH = curY - y;
+      if (usedH > maxRowHeight) maxRowHeight = usedH;
+    });
+
+    y += maxRowHeight + rowGap;
+  }
+
+  // Optional Full-Bleed Real Owner Photo Strip right above WA Pill
+  if (hasPhotoStrip) {
+    const count = realPhotos.length;
+    const tileW = W / count;
+    realPhotos.forEach((img, idx) => {
+      const dx = Math.round(idx * tileW);
+      const dw = Math.ceil(tileW);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(dx, stripY, dw, stripH);
+      ctx.clip();
+
+      // Cover crop
+      const scale = Math.max(dw / img.width, stripH / img.height);
+      const sw = img.width * scale;
+      const sh = img.height * scale;
+      ctx.drawImage(img, dx + (dw - sw) / 2, stripY + (stripH - sh) / 2, sw, sh);
+      ctx.restore();
+    });
+  }
+
+  // Floating White WhatsApp Pill with Soft Drop Shadow
+  const pillW = 550;
+  const pillX = (W - pillW) / 2;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 6;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.roundRect(pillX, pillY, pillW, pillH, pillH / 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Subtle pill border
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.08)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(pillX, pillY, pillW, pillH, pillH / 2);
+  ctx.stroke();
+
+  // WhatsApp Icon + Phone Number centered inside pill
+  const iconSize = 58;
+  ctx.font = '700 40px Poppins, system-ui, sans-serif';
+  const phoneW = ctx.measureText(phoneDisplay).width;
+  const gapIconText = 20;
+  const innerTotalW = iconSize + gapIconText + phoneW;
+  const contentStartX = (W - innerTotalW) / 2;
+
+  drawWhatsAppIcon(ctx, contentStartX, pillY + (pillH - iconSize) / 2, iconSize);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#09090B';
+  ctx.fillText(phoneDisplay, contentStartX + iconSize + gapIconText, pillY + pillH / 2 + 14);
+}
+
+/**
+ * STYLE 2: Kartu Editorial 1-Kolom (Clean Emerald Card for 3–8 menus with side thumbnails)
+ */
+async function renderEditorial1ColPoster(
   canvas,
   { menus = [], settings = {}, channelKey = 'offline', format = 'story', tagline = '', showRealPhotos = true } = {}
 ) {
@@ -100,11 +485,10 @@ export async function renderMenuPosterToCanvas(
   const ctx = canvas.getContext('2d');
 
   const bizName = String(settings?.businessName || 'Usaha Kuliner').trim();
-  const phone = String(settings?.phone || '').trim();
+  const phone = formatDisplayPhone(settings?.phone || '');
   const storedLogo = getStoredBusinessLogo();
   const logoImg = await loadImg(storedLogo);
 
-  // Preload owner-uploaded real product photos (if any)
   const photoMap = new Map();
   if (showRealPhotos) {
     await Promise.all(
@@ -118,20 +502,15 @@ export async function renderMenuPosterToCanvas(
   }
   const hasAnyPhoto = photoMap.size > 0;
 
-  // Background Warm Alabaster
   ctx.fillStyle = '#F7F5F0';
   ctx.fillRect(0, 0, W, H);
-
-  // Subtle decorative top & bottom emerald bars
   ctx.fillStyle = '#047857';
   ctx.fillRect(0, 0, W, 18);
 
-  // Main white editorial card container
   const mX = 56;
   const mTop = 64;
-  const mBottom = 64;
   const cardW = W - mX * 2;
-  const cardH = H - mTop - mBottom;
+  const cardH = H - mTop * 2;
 
   ctx.fillStyle = '#FFFFFF';
   ctx.strokeStyle = '#E7E5E0';
@@ -147,14 +526,13 @@ export async function renderMenuPosterToCanvas(
   const innerW = rightX - leftX;
   let y = mTop + 66;
 
-  // Header: Logo + Business Name + Subtitle
   if (logoImg) {
-    const maxLogo = 112;
+    const maxLogo = 104;
     const ratio = Math.min(maxLogo / logoImg.width, maxLogo / logoImg.height, 1);
     const lw = Math.round(logoImg.width * ratio);
     const lh = Math.round(logoImg.height * ratio);
     ctx.drawImage(logoImg, (W - lw) / 2, y, lw, lh);
-    y += lh + 26;
+    y += lh + 24;
   }
 
   ctx.textAlign = 'center';
@@ -168,13 +546,12 @@ export async function renderMenuPosterToCanvas(
   ctx.fillText(bizName.slice(0, 28), W / 2, y);
   y += 36;
 
-  const subText = tagline.trim() || (phone ? `Order via WhatsApp: ${phone}` : 'Fresh & dibuat sesuai pesanan');
+  const subText = tagline.trim() || `Buka setiap hari • Order WA: ${phone}`;
   ctx.fillStyle = '#52525B';
   ctx.font = '500 24px Poppins, system-ui, sans-serif';
   ctx.fillText(subText.slice(0, 56), W / 2, y);
   y += 40;
 
-  // Clean horizontal divider
   ctx.strokeStyle = '#E7E5E0';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -183,14 +560,9 @@ export async function renderMenuPosterToCanvas(
   ctx.stroke();
   y += 46;
 
-  // Menu list area
-  const footerReserve = 128;
-  const maxBodyY = mTop + cardH - footerReserve;
+  const maxBodyY = mTop + cardH - 128;
   const groups = groupMenusByCategory(menus);
-
-  // Adaptive row spacing so up to ~12-16 items fit cleanly
-  const totalItems = menus.length;
-  const compactMode = (format === 'feed' && totalItems > 7) || totalItems > 11;
+  const compactMode = (format === 'feed' && menus.length > 7) || menus.length > 11;
   const rowH = hasAnyPhoto ? (compactMode ? 96 : 114) : compactMode ? 62 : 76;
   const photoSize = compactMode ? 72 : 84;
   let renderedCount = 0;
@@ -198,7 +570,6 @@ export async function renderMenuPosterToCanvas(
   for (const [cat, items] of groups) {
     if (y + 42 > maxBodyY) break;
 
-    // Category pill header
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ECFDF5';
     ctx.font = '700 22px Poppins, system-ui, sans-serif';
@@ -233,15 +604,11 @@ export async function renderMenuPosterToCanvas(
       }
 
       const midY = hasAnyPhoto && itemPhoto ? y + photoSize * 0.42 : y + 18;
-
-      // Menu name
       ctx.textAlign = 'left';
       ctx.fillStyle = '#18181B';
       ctx.font = `600 ${compactMode ? 26 : 30}px Poppins, system-ui, sans-serif`;
-      const nameStr = String(m.name || 'Menu').slice(0, 30);
-      ctx.fillText(nameStr, textX, midY);
+      ctx.fillText(String(m.name || 'Menu').slice(0, 30), textX, midY);
 
-      // Optional variants subtitle
       if (Array.isArray(m.variants) && m.variants.length > 0) {
         const varText = m.variants
           .filter((v) => v?.name)
@@ -255,13 +622,11 @@ export async function renderMenuPosterToCanvas(
         }
       }
 
-      // Right-aligned price
       ctx.textAlign = 'right';
       ctx.fillStyle = '#047857';
       ctx.font = `700 ${compactMode ? 26 : 30}px Poppins, system-ui, sans-serif`;
       ctx.fillText(formatRupiah(price), rightX, midY);
 
-      // Subtle row separator
       ctx.strokeStyle = '#F1EFEA';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -272,7 +637,6 @@ export async function renderMenuPosterToCanvas(
       y += rowH;
       renderedCount += 1;
     }
-
     y += 14;
   }
 
@@ -283,7 +647,6 @@ export async function renderMenuPosterToCanvas(
     ctx.fillText(`+ ${menus.length - renderedCount} menu lainnya tersedia`, W / 2, Math.min(y + 12, maxBodyY + 8));
   }
 
-  // Footer CTA pill
   const footerY = mTop + cardH - 76;
   ctx.fillStyle = '#047857';
   ctx.beginPath();
@@ -293,8 +656,19 @@ export async function renderMenuPosterToCanvas(
   ctx.textAlign = 'center';
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '600 24px Poppins, system-ui, sans-serif';
-  const footerCta = phone ? `Pesan Sekarang via WA: ${phone}` : `Pesan Sekarang di ${bizName}`;
-  ctx.fillText(footerCta.slice(0, 48), W / 2, footerY + 14);
+  ctx.fillText(`Pesan Sekarang via WA: ${phone}`.slice(0, 48), W / 2, footerY + 14);
+}
+
+/**
+ * Dispatcher for rendering Menu Poster onto Canvas.
+ * Defaults to style = 'cafe3col' (3-Column Café Menu Board).
+ */
+export async function renderMenuPosterToCanvas(canvas, options = {}) {
+  const style = options.style === 'editorial1col' ? 'editorial1col' : 'cafe3col';
+  if (style === 'editorial1col') {
+    return renderEditorial1ColPoster(canvas, options);
+  }
+  return renderCafe3ColPoster(canvas, options);
 }
 
 /**
@@ -329,9 +703,10 @@ export function openMenuCatalogModal({ menus = [], settings = {} } = {}) {
   };
 
   const state = {
+    style: 'cafe3col', // 'cafe3col' (default 3-col café board) | 'editorial1col'
     channelKey: 'offline',
-    format: 'story', // 'story' (9:16) | 'feed' (4:5)
-    tagline: settings?.phone ? `Order via WA: ${settings.phone}` : 'Fresh & dibuat sesuai pesanan',
+    format: 'feed', // 'feed' (4:5) | 'story' (9:16)
+    tagline: 'Buka setiap hari • 09:00 - 22:00',
     showRealPhotos: true,
   };
 
@@ -346,7 +721,7 @@ export function openMenuCatalogModal({ menus = [], settings = {} } = {}) {
           </span>
           <div class="min-w-0">
             <h2 id="catalog-poster-title" class="text-[16px] font-semibold text-ink truncate">Generator Daftar Menu &amp; Poster (PNG)</h2>
-            <p class="text-[12px] text-inkSecondary truncate">Siap post ke Status WA / IG Story — 100% pakai foto asli Anda &amp; tanpa watermark.</p>
+            <p class="text-[12px] text-inkSecondary truncate">Siap cetak atau post ke Status WA / IG — 100% foto asli Anda &amp; tanpa watermark.</p>
           </div>
         </div>
         <button type="button" data-close-catalog class="w-9 h-9 rounded-[10px] text-inkMuted hover:bg-surface hover:text-ink flex items-center justify-center shrink-0" aria-label="Tutup">
@@ -356,7 +731,19 @@ export function openMenuCatalogModal({ menus = [], settings = {} } = {}) {
 
       <div class="p-5 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <!-- Controls (6 col) -->
-        <div class="lg:col-span-6 space-y-4">
+        <div class="lg:col-span-6 space-y-3.5">
+          <div>
+            <label class="block text-[12px] font-semibold text-ink mb-1.5">Gaya Desain Poster</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-cat-style="cafe3col" class="px-3 py-2 rounded-[10px] border text-[12px] font-semibold border-brand bg-brandSoft text-brand">
+                Papan Kafe (3 Kolom)
+              </button>
+              <button type="button" data-cat-style="editorial1col" class="px-3 py-2 rounded-[10px] border text-[12px] font-medium border-borderDefault bg-surface text-inkSecondary hover:bg-subtle">
+                Kartu 1 Kolom
+              </button>
+            </div>
+          </div>
+
           <div>
             <label class="block text-[12px] font-semibold text-ink mb-1.5">Harga Channel yang Ditampilkan</label>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -379,18 +766,18 @@ export function openMenuCatalogModal({ menus = [], settings = {} } = {}) {
           <div>
             <label class="block text-[12px] font-semibold text-ink mb-1.5">Ukuran Poster Gambar (PNG)</label>
             <div class="grid grid-cols-2 gap-2">
-              <button type="button" data-cat-format="story" class="px-3 py-2 rounded-[10px] border text-[12px] font-medium border-brand bg-brandSoft text-brand font-semibold">
-                Status WA / IG Story (9:16)
+              <button type="button" data-cat-format="feed" class="px-3 py-2 rounded-[10px] border text-[12px] font-semibold border-brand bg-brandSoft text-brand">
+                Feed / Cetak (4:5)
               </button>
-              <button type="button" data-cat-format="feed" class="px-3 py-2 rounded-[10px] border text-[12px] font-medium border-borderDefault bg-surface text-inkSecondary hover:bg-subtle">
-                Feed / Brosur (4:5)
+              <button type="button" data-cat-format="story" class="px-3 py-2 rounded-[10px] border text-[12px] font-medium border-borderDefault bg-surface text-inkSecondary hover:bg-subtle">
+                Status WA / Story (9:16)
               </button>
             </div>
           </div>
 
           <div>
-            <label for="cat-tagline-input" class="block text-[12px] font-semibold text-ink mb-1">Subjudul / Jam Buka / Info Order</label>
-            <input id="cat-tagline-input" type="text" maxlength="60" value="${escapeHtml(state.tagline)}" class="ls-input text-[12.5px]" placeholder="Contoh: Buka 08.00–21.00 • Free Ongkir sekitar" />
+            <label for="cat-tagline-input" class="block text-[12px] font-semibold text-ink mb-1">Jam Buka / Subjudul</label>
+            <input id="cat-tagline-input" type="text" maxlength="60" value="${escapeHtml(state.tagline)}" class="ls-input text-[12.5px]" placeholder="Contoh: Buka setiap hari • 09:00 - 22:00" />
           </div>
 
           <div class="p-3 rounded-[10px] border border-borderDefault bg-subtle/50 text-[11.5px] text-inkSecondary leading-relaxed">
@@ -398,9 +785,9 @@ export function openMenuCatalogModal({ menus = [], settings = {} } = {}) {
               photoCount > 0
                 ? `<label class="flex items-center gap-2 cursor-pointer">
                      <input type="checkbox" id="cat-show-photos" checked class="w-4 h-4 accent-brand rounded" />
-                     <span>Tampilkan <strong>${photoCount} foto produk asli</strong> yang Anda unggah di poster.</span>
+                     <span>Tampilkan <strong>${Math.min(4, photoCount)} foto produk asli</strong> di strip galeri poster.</span>
                    </label>`
-                : `<span>Belum ada foto produk yang diunggah &mdash; poster otomatis menggunakan gaya <strong>Clean Café Menu Board</strong> (tipografi rapi, tanpa gambar AI palsu). Anda bisa upload foto asli kapan saja lewat tombol <em>Edit</em> di tiap menu.</span>`
+                : `<span>Belum ada foto produk yang diunggah &mdash; poster tampil bersih tanpa foto. Upload foto asli menu lewat tombol <em>Edit</em> di tiap menu untuk memunculkan strip foto di bagian bawah poster.</span>`
             }
           </div>
 
@@ -451,6 +838,7 @@ export function openMenuCatalogModal({ menus = [], settings = {} } = {}) {
     if (waBtn) waBtn.href = `https://wa.me/?text=${encodeURIComponent(waText)}`;
     if (canvas) {
       await renderMenuPosterToCanvas(canvas, {
+        style: state.style,
         menus,
         settings,
         channelKey: state.channelKey,
@@ -460,6 +848,21 @@ export function openMenuCatalogModal({ menus = [], settings = {} } = {}) {
       });
     }
   };
+
+  modal.querySelectorAll('[data-cat-style]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.style = btn.dataset.catStyle;
+      modal.querySelectorAll('[data-cat-style]').forEach((b) => {
+        const active = b.dataset.catStyle === state.style;
+        b.className = `px-3 py-2 rounded-[10px] border text-[12px] ${
+          active
+            ? 'font-semibold border-brand bg-brandSoft text-brand'
+            : 'font-medium border-borderDefault bg-surface text-inkSecondary hover:bg-subtle'
+        }`;
+      });
+      refreshPreview();
+    });
+  });
 
   modal.querySelectorAll('[data-cat-channel]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -481,10 +884,10 @@ export function openMenuCatalogModal({ menus = [], settings = {} } = {}) {
       state.format = btn.dataset.catFormat;
       modal.querySelectorAll('[data-cat-format]').forEach((b) => {
         const active = b.dataset.catFormat === state.format;
-        b.className = `px-3 py-2 rounded-[10px] border text-[12px] font-medium ${
+        b.className = `px-3 py-2 rounded-[10px] border text-[12px] ${
           active
-            ? 'border-brand bg-brandSoft text-brand font-semibold'
-            : 'border-borderDefault bg-surface text-inkSecondary hover:bg-subtle'
+            ? 'font-semibold border-brand bg-brandSoft text-brand'
+            : 'font-medium border-borderDefault bg-surface text-inkSecondary hover:bg-subtle'
         }`;
       });
       refreshPreview();
