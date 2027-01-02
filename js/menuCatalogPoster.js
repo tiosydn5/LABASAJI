@@ -56,15 +56,24 @@ function formatDisplayPhone(rawPhone) {
 
 function loadImg(src) {
   return new Promise((resolve) => {
-    if (!src || !String(src).startsWith('data:image/')) {
+    if (!src) {
       resolve(null);
       return;
     }
     const img = new Image();
+    img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
     img.src = src;
   });
+}
+
+let cachedCornerImgPromise = null;
+function loadPosterCornerAsset() {
+  if (!cachedCornerImgPromise) {
+    cachedCornerImgPromise = loadImg('./assets/poster-header-corners.png');
+  }
+  return cachedCornerImgPromise;
 }
 
 function getCategorySortPriority(catName) {
@@ -319,7 +328,7 @@ async function renderCafe3ColPoster(
   const bizName = String(settings?.businessName || 'Usaha Kuliner').trim().toUpperCase();
   const phoneDisplay = formatDisplayPhone(settings?.phone || '');
   const storedLogo = getStoredBusinessLogo();
-  const logoImg = await loadImg(storedLogo);
+  const [logoImg, cornerImg] = await Promise.all([loadImg(storedLogo), loadPosterCornerAsset()]);
 
   // Collect up to 4 real owner-uploaded product photos for the bottom horizontal strip
   const realPhotos = [];
@@ -337,52 +346,61 @@ async function renderCafe3ColPoster(
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, W, H);
 
-  // Top-left & top-right torn ink corners
-  drawTornInkCorners(ctx, W);
+  // Authentic organic torn-paper ink corners (falls back to vector if asset unavailable)
+  if (cornerImg) {
+    const cornerH = Math.round(cornerImg.height * (W / cornerImg.width));
+    ctx.drawImage(cornerImg, 0, 0, W, cornerH);
+  } else {
+    drawTornInkCorners(ctx, W);
+  }
 
   // Header block
-  let y = 78;
+  let y = 84;
   if (logoImg) {
-    const maxLogo = 64;
+    const maxLogo = 58;
     const ratio = Math.min(maxLogo / logoImg.width, maxLogo / logoImg.height, 1);
     const lw = Math.round(logoImg.width * ratio);
     const lh = Math.round(logoImg.height * ratio);
-    ctx.drawImage(logoImg, (W - lw) / 2, y - 34, lw, lh);
-    y += lh + 10;
+    ctx.drawImage(logoImg, (W - lw) / 2, y - 48, lw, lh);
+    y += lh - 6;
   }
 
-  // "Daftar Menu" outlined bold serif subtitle
+  // "Daftar Menu" outlined chunky serif subtitle
   ctx.textAlign = 'center';
-  ctx.font = '700 42px Georgia, "Times New Roman", serif';
-  ctx.lineWidth = 6;
+  ctx.font = '700 46px Georgia, "Times New Roman", serif';
+  ctx.lineWidth = 7;
   ctx.strokeStyle = '#09090B';
   ctx.lineJoin = 'round';
   ctx.strokeText('Daftar Menu', W / 2, y);
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText('Daftar Menu', W / 2, y);
 
-  y += 88;
+  y += 96;
 
-  // Big Bold Serif Business Name
-  let titleSize = 78;
+  // Chunky Rounded Slab-Serif Business Name
+  let titleSize = 90;
   ctx.font = `700 ${titleSize}px Georgia, "Times New Roman", serif`;
-  while (titleSize > 42 && ctx.measureText(bizName).width > W - 260) {
+  while (titleSize > 44 && ctx.measureText(bizName).width > W - 260) {
     titleSize -= 4;
     ctx.font = `700 ${titleSize}px Georgia, "Times New Roman", serif`;
   }
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = '#09090B';
+  ctx.strokeText(bizName, W / 2, y);
   ctx.fillStyle = '#09090B';
   ctx.fillText(bizName, W / 2, y);
 
-  y += 56;
+  y += 60;
 
   // Opening hours / Tagline
   const channelSuffix = channelKey !== 'offline' ? ` • Harga ${getChannelLabel(channelKey)}` : '';
   const subText = `${(tagline || 'Buka setiap hari • 09:00 - 22:00').trim()}${channelSuffix}`;
-  ctx.font = '400 30px Poppins, system-ui, sans-serif';
+  ctx.font = '400 32px Poppins, system-ui, sans-serif';
   ctx.fillStyle = '#18181B';
   ctx.fillText(subText.slice(0, 56), W / 2, y);
 
-  y += 74;
+  y += 78;
 
   // Reserve bottom space for Floating WhatsApp Pill + optional Real Photo Strip
   const pillH = 104;
@@ -395,8 +413,8 @@ async function renderCafe3ColPoster(
 
   // 3-Column Category Grid
   const groups = groupMenusByCategory(menus);
-  const padX = 44;
-  const colWidth = (W - padX * 2 - 48) / 3;
+  const padX = 40;
+  const colWidth = (W - padX * 2 - 44) / 3;
   const colAnchors = [
     { x: padX, align: 'left' },
     { x: W / 2, align: 'center' },
@@ -404,11 +422,11 @@ async function renderCafe3ColPoster(
   ];
 
   const totalItems = menus.length;
-  const dense = totalItems > 18 && format === 'feed';
-  const catFontSize = dense ? 34 : 40;
-  const itemFontSize = dense ? 23 : 27;
-  const lineH = dense ? 32 : 38;
-  const rowGap = dense ? 38 : 54;
+  const dense = totalItems > 22 && format === 'feed';
+  const catFontSize = dense ? 36 : 42;
+  const itemFontSize = dense ? 24 : 28;
+  const lineH = dense ? 33 : 39;
+  const rowGap = dense ? 42 : 62;
 
   // Chunk categories into rows of 3
   for (let rowStart = 0; rowStart < groups.length; rowStart += 3) {
@@ -423,8 +441,12 @@ async function renderCafe3ColPoster(
       let curY = y;
 
       ctx.textAlign = anchor.align;
-      ctx.fillStyle = '#09090B';
       ctx.font = `700 ${catFontSize}px Georgia, "Times New Roman", serif`;
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#09090B';
+      ctx.strokeText(catName.slice(0, 18), anchor.x, curY);
+      ctx.fillStyle = '#09090B';
       ctx.fillText(catName.slice(0, 18), anchor.x, curY);
       curY += lineH + 6;
 
