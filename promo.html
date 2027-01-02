@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#047857" />
+  <title>LabaSaji — Kasir Ringan &amp; Kalkulator HPP Anti-Boncos Khusus UMKM Kuliner</title>
+  <meta name="description" content="Hitung HPP resep beserta faktor susut, tentukan harga jual GoFood/GrabFood/ShopeeFood yang aman, cetak struk tanpa watermark &amp; poster menu kafe, 100% offline. Bayar sekali Rp 20.000 untuk hingga 8 perangkat." />
+
+  <!-- Open Graph (WhatsApp, Threads, Facebook) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="id_ID" />
+  <meta property="og:site_name" content="LabaSaji" />
+  <meta property="og:title" content="LabaSaji — Kasir Ringan &amp; Kalkulator HPP Anti-Boncos UMKM Kuliner" />
+  <meta property="og:description" content="Sekali bayar Rp 20.000 • Hingga 8 Perangkat • 100% Offline di HP. Hitung HPP, harga aman Ojol, struk tanpa watermark, &amp; poster daftar menu." />
+  <meta property="og:url" content="https://labasaji.my.id/promo" />
+  <meta property="og:image" content="https://labasaji.my.id/assets/og-image.png?v=2" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="LabaSaji — Kasir Ringan &amp; Kalkulator HPP Anti-Boncos UMKM Kuliner" />
+  <meta name="twitter:description" content="Sekali bayar Rp 20.000 • Hingga 8 Perangkat • 100% Offline di HP." />
+  <meta name="twitter:image" content="https://labasaji.my.id/assets/og-image.png?v=2" />
+
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
+  <script src="./js/vendor/lucide.min.js" defer></script>
+
+  <style>
+    @font-face {
+      font-family: 'Poppins';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('./assets/fonts/poppins-400.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'Poppins';
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url('./assets/fonts/poppins-500.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'Poppins';
+      font-style: normal;
+      font-weight: 600;
+      font-display: swap;
+      src: url('./assets/fonts/poppins-600.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'Poppins';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('./assets/fonts/poppins-700.woff2') format('woff2');
+    }
+
+    :root {
+      --bg-canvas: #F7F5F0;
+      --surface: #FFFFFF;
+      --surface-subtle: #F2EFE9;
+      --border: #E7E5E0;
+      --border-strong: #D6D3CD;
+      --ink: #18181B;
+      --ink-secondary: #52525B;
+      --ink-muted: #71717A;
+      --brand: #047857;
+      --brand-hover: #065F46;
+      --brand-soft: #ECFDF5;
+      --brand-border: #A7F3D0;
+      --warn: #B45309;
+      --warn-soft: #FFFBEB;
+      --danger: #DC2626;
+      --danger-soft: #FEF2F2;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--ink);
+      line-height: 1.6;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Sticky Top Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .navbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      height: 64px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      flex-shrink: 0;
+    }
+
+    .brand img {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      display: block;
+    }
+
+    .nav-links {
+      display: none;
+      align-items: center;
+      gap: 24px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+
+    .nav-links a:hover {
+      color: var(--brand);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+      white-space: nowrap;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background-color: var(--brand);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--brand-hover);
+    }
+
+    .btn-secondary {
+      background-color: var(--surface);
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--surface-subtle);
+    }
+
+    .btn-sm {
+      min-height: 38px;
+      padding: 7px 14px;
+      font-size: 12.5px;
+      border-radius: 10px;
+    }
+
+    /* Hero Section */
+    .hero {
+      padding: 44px 0 56px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 32px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--brand);
+      margin: 0 0 12px;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(28px, 4.2vw, 44px);
+      font-weight: 700;
+      line-height: 1.18;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+    }
+
+    .hero-sub {
+      margin: 16px 0 24px;
+      font-size: 15.5px;
+      color: var(--ink-secondary);
+      max-width: 560px;
+    }
+
+    .hero-ctas {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .hero-meta {
+      margin: 16px 0 0;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .hero-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hero-preview-frame {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 12px;
+    }
+
+    .hero-preview-frame img {
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+
+    .hero-preview-caption {
+      margin: 10px 4px 2px;
+      font-size: 12px;
+      color: var(--ink-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Section Defaults */
+    .section {
+      padding: 56px 0;
+    }
+
+    .section-surface {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-header {
+      max-width: 680px;
+      margin-bottom: 32px;
+    }
+
+    .section-header h2 {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 30px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      color: var(--ink);
+    }
+
+    .section-header p {
+      margin: 10px 0 0;
+      font-size: 14.5px;
+      color: var(--ink-secondary);
+    }
+
+    /* Cards & Grids */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    .card-subtle {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    .icon-box {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--brand-soft);
+      color: var(--brand);
+      border: 1px solid var(--brand-border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .icon-box-warn {
+      background: var(--warn-soft);
+      color: var(--warn);
+      border-color: #FDE68A;
+    }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+
+    .card p, .card-subtle p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+      line-height: 1.6;
+    }
+
+    /* Comparison Table */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 560px;
+      font-size: 13.5px;
+    }
+
+    th, td {
+      padding: 14px 18px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    thead th {
+      background: var(--surface-subtle);
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-secondary);
+    }
+
+    thead th.col-ls {
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    td.col-ls {
+      background: rgba(236, 253, 245, 0.42);
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .check-yes {
+      color: var(--brand);
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .check-no {
+      color: var(--ink-muted);
+    }
+
+    /* Pricing */
+    .pricing-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .pricing-card.featured {
+      border-color: var(--brand);
+      background: linear-gradient(180deg, rgba(236, 253, 245, 0.55) 0%, #FFFFFF 36%);
+    }
+
+    .price-amount {
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      line-height: 1.15;
+      margin: 8px 0 4px;
+      white-space: nowrap;
+    }
+
+    .pricing-card.featured .price-amount {
+      color: var(--brand);
+    }
+
+    .price-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+    }
+
+    .price-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .price-list i {
+      flex-shrink: 0;
+      margin-top: 3px;
+    }
+
+    /* Transparency Box */
+    .honest-box {
+      margin-top: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    .honest-box h4 {
+      margin: 0 0 4px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .honest-box p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ink-secondary);
+    }
+
+    /* FAQ Accordion */
+    .faq-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 820px;
+    }
+
+    details.faq-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+    }
+
+    details.faq-item summary {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--ink);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    details.faq-item summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.faq-item[open] summary .faq-chevron {
+      transform: rotate(180deg);
+    }
+
+    .faq-chevron {
+      transition: transform 0.18s ease;
+      color: var(--ink-muted);
+      flex-shrink: 0;
+    }
+
+    details.faq-item p {
+      margin: 12px 0 0;
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+      line-height: 1.65;
+    }
+
+    /* Bottom CTA */
+    .final-cta {
+      background: var(--brand);
+      color: #FFFFFF;
+      border-radius: 22px;
+      padding: 36px 24px;
+      text-align: center;
+    }
+
+    .final-cta h2 {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 30px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .final-cta p {
+      margin: 10px auto 24px;
+      max-width: 560px;
+      font-size: 14.5px;
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .final-cta-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .btn-white {
+      background: #FFFFFF;
+      color: var(--brand);
+    }
+
+    .btn-white:hover {
+      background: #ECFDF5;
+    }
+
+    .btn-outline-white {
+      background: transparent;
+      color: #FFFFFF;
+      border-color: rgba(255, 255, 255, 0.45);
+    }
+
+    .btn-outline-white:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    /* Footer */
+    footer {
+      padding: 28px 0 40px;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      justify-content: space-between;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .footer-links a:hover {
+      color: var(--brand);
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 639px) {
+      .nav-actions .btn-secondary {
+        display: none;
+      }
+      .navbar-inner {
+        gap: 10px;
+      }
+      .hero-ctas .btn,
+      .pricing-card .btn,
+      .final-cta .btn {
+        width: 100%;
+        white-space: normal;
+        text-align: center;
+      }
+      .grid-2 > *,
+      .grid-3 > *,
+      .hero-grid > *,
+      .honest-box > * {
+        min-width: 0;
+      }
+      .pricing-card {
+        padding: 20px;
+      }
+    }
+
+    @media (min-width: 768px) {
+      .nav-links {
+        display: flex;
+      }
+      .grid-3 {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .grid-2 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .honest-box {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .footer-inner {
+        flex-direction: row;
+        align-items: center;
+      }
+      .final-cta {
+        padding: 48px 40px;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .hero {
+        padding: 64px 0 72px;
+      }
+      .hero-grid {
+        grid-template-columns: 1.05fr 1fr;
+        gap: 44px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navbar -->
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a href="./" class="brand" aria-label="Buka Aplikasi LabaSaji">
+        <img src="./assets/favicon.svg" alt="Logo LabaSaji" width="32" height="32" />
+        <span>LabaSaji</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Navigasi Halaman">
+        <a href="#masalah">Masalah</a>
+        <a href="#fitur">Fitur Utama</a>
+        <a href="#bandingkan">Bandingkan</a>
+        <a href="#harga">Harga</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="./" class="btn btn-secondary btn-sm">Coba Gratis</a>
+        <a href="#harga" class="btn btn-primary btn-sm tabular-nums" data-buy-cta>Beli Pro <span data-price-label>Rp 20.000</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <p class="eyebrow">Khusus Kedai Kopi, Rice Bowl, Bakery &amp; Katering</p>
+          <h1>Jualan Ramai Setiap Hari, Tapi Akhir Bulan Duitnya Ke Mana?</h1>
+          <p class="hero-sub">
+            <strong>LabaSaji</strong> adalah aplikasi kasir ringan &amp; kalkulator HPP anti-boncos yang jalan <strong>100% offline di HP atau laptop Anda</strong>. Hitung modal resep + susut bahan, pasang harga aman GoFood/GrabFood/ShopeeFood, dan kunci kebocoran laci kasir tanpa biaya bulanan.
+          </p>
+
+          <div class="hero-ctas">
+            <a href="./" class="btn btn-primary">
+              <i data-lucide="play" class="w-4 h-4" style="width:16px;height:16px" aria-hidden="true"></i>
+              <span>Coba Gratis Sekarang</span>
+            </a>
+            <a href="https://mayar.id/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary tabular-nums" data-mayar-link>
+              <i data-lucide="shield-check" style="width:16px;height:16px;color:#047857" aria-hidden="true"></i>
+              <span>Beli Pro &mdash; <span data-price-label>Rp 20.000</span> Sekali Bayar</span>
+            </a>
+          </div>
+
+          <div class="hero-meta tabular-nums">
+            <span><i data-lucide="check" style="width:14px;height:14px;color:#047857" aria-hidden="true"></i> Tanpa langganan bulanan</span>
+            <span><i data-lucide="check" style="width:14px;height:14px;color:#047857" aria-hidden="true"></i> Hingga <span data-max-devices>8</span> perangkat</span>
+            <span><i data-lucide="check" style="width:14px;height:14px;color:#047857" aria-hidden="true"></i> Data resep 100% lokal di HP Anda</span>
+          </div>
+        </div>
+
+        <div class="hero-preview-frame">
+          <img
+            src="./assets/og-image.png"
+            alt="Tampilan Dashboard Radar Anti-Boncos LabaSaji dengan Living Kitchen, Profit Bersih, Radar Kesehatan Menu, dan Amplop Laba"
+            width="1200"
+            height="630"
+            loading="eager"
+          />
+          <div class="hero-preview-caption">
+            <span>Tampilan nyata Dashboard Radar Anti-Boncos LabaSaji</span>
+            <a href="./" style="color:#047857;font-weight:600">Buka Demo 1-Klik &rarr;</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pain Points Section -->
+    <section id="masalah" class="section section-surface">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Kenapa Banyak Usaha Kuliner Boncos Diam-Diam?</p>
+          <h2>Aplikasi kasir biasa cuma mencatat uang masuk. LabaSaji menjaga agar uangnya benar-benar jadi untung.</h2>
+        </div>
+
+        <div class="grid-3">
+          <article class="card-subtle">
+            <div class="icon-box icon-box-warn">
+              <i data-lucide="percent" style="width:20px;height:20px" aria-hidden="true"></i>
+            </div>
+            <h3>Margin Tergerus Komisi &amp; Diskon Ojol</h3>
+            <p>
+              Asal ikut promo diskon 30% di GoFood/GrabFood/ShopeeFood padahal komisi merchant 20%+? Sekali salah pasang harga, makin laris justru makin rugi.
+            </p>
+          </article>
+
+          <article class="card-subtle">
+            <div class="icon-box icon-box-warn">
+              <i data-lucide="alert-triangle" style="width:20px;height:20px" aria-hidden="true"></i>
+            </div>
+            <h3>Harga Bahan Naik, Susut &amp; Laci Selisih</h3>
+            <p>
+              Ayam 1 kg dibersihkan sisa 800 gr, susu naik Rp 4.000, bahan basi nggak tercatat, ditambah uang di laci kasir sering beda sama catatan penjualan.
+            </p>
+          </article>
+
+          <article class="card-subtle">
+            <div class="icon-box icon-box-warn">
+              <i data-lucide="wallet" style="width:20px;height:20px" aria-hidden="true"></i>
+            </div>
+            <h3>Berat di Biaya Langganan Bulanan</h3>
+            <p>
+              Software POS F&amp;B di pasaran rata-rata Rp 150rb&ndash;350rb per bulan, dan saat WiFi toko mati kasir ikut macet. UMKM butuh alat ringan yang cukup dibayar sekali.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core Features Section -->
+    <section id="fitur" class="section">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Fitur Lengkap Siap Pakai di Dapur &amp; Kasir</p>
+          <h2>Satu aplikasi ringan yang menggabungkan kalkulator HPP, kasir POS, kontrol stok, dan alat promosi toko.</h2>
+          <p>Dirancang khusus mengikuti alur kerja nyata pemilik kedai kopi, ayam geprek, rice bowl, bakery, dan katering rumahan.</p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <div class="icon-box">
+              <i data-lucide="chef-hat" style="width:20px;height:20px" aria-hidden="true"></i>
+            </div>
+            <h3>HPP Akurat + Susut (Yield %) &amp; Impact Alert</h3>
+            <p>
+              Konversi satuan grosir (kg ke gr, liter ke ml) otomatis memperhitungkan susut bahan &amp; sub-resep batch. Saat 1 harga bahan naik, <strong>Impact Alert</strong> langsung mendeteksi menu mana yang jadi rawan boncos.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="icon-box">
+              <i data-lucide="calculator" style="width:20px;height:20px" aria-hidden="true"></i>
+            </div>
+            <h3>Auto-Harga Ojol &amp; Generator Harga Coret</h3>
+            <p>
+              Masukkan target profit bersih per porsi, LabaSaji otomatis menghitung harga jual aman untuk Offline, GoFood, GrabFood, dan ShopeeFood &mdash; termasuk <strong>Harga Etalase Coret</strong> biar promo tetap cuan.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="icon-box">
+              <i data-lucide="receipt-text" style="width:20px;height:20px" aria-hidden="true"></i>
+            </div>
+            <h3>Kasir POS, Shift Laci &amp; Auto-Potong Stok</h3>
+            <p>
+              Catat penjualan lengkap dengan varian/topping, pop-up QRIS toko sendiri, buku kasbon (+ tombol tagih WA), auto-potong stok bahan baku, hingga <strong>Buka/Tutup Shift Laci</strong> &amp; Rekap Tutup Toko 1-klik ke WA.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="icon-box">
+              <i data-lucide="printer" style="width:20px;height:20px" aria-hidden="true"></i>
+            </div>
+            <h3>Struk Gambar Tanpa Watermark &amp; Bluetooth 58mm</h3>
+            <p>
+              Kirim struk digital format gambar (PNG) bersih pakai <strong>Logo Usaha Anda sendiri</strong> tanpa embel-embel LabaSaji ke WA pembeli, atau cetak langsung ke printer thermal 58mm via Web Bluetooth.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="icon-box">
+              <i data-lucide="layout-list" style="width:20px;height:20px" aria-hidden="true"></i>
+            </div>
+            <h3>Generator Poster Daftar Menu 3-Kolom</h3>
+            <p>
+              Ganti harga nggak perlu ribet edit Canva lagi. 1 klik langsung jadi teks katalog WA dan <strong>Poster Daftar Menu Kafe (PNG)</strong> lengkap dengan foto asli produk Anda &amp; nomor WA order.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="icon-box">
+              <i data-lucide="lock" style="width:20px;height:20px" aria-hidden="true"></i>
+            </div>
+            <h3>Mode Kasir PIN 4-Digit, SOP Dapur &amp; Rapor PDF</h3>
+            <p>
+              Kunci tampilan karyawan hanya ke layar Kasir POS (tanpa lihat HPP/profit), cetak <strong>Kartu SOP Dapur tanpa harga modal</strong>, pantau Stock Opname &amp; Waste bahan basi, dan cetak Rapor Bulanan A4 berlogo toko.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Honest Comparison Section -->
+    <section id="bandingkan" class="section section-surface">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Perbandingan Jujur</p>
+          <h2>Kenapa UMKM kuliner memilih LabaSaji dibanding kasir umum atau hitung manual di Excel?</h2>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kebutuhan Operasional F&amp;B</th>
+                <th class="col-ls">LabaSaji Pro</th>
+                <th>Aplikasi Kasir Umum</th>
+                <th>Excel / Catat Manual</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Hitung HPP Resep + Susut (Yield %) + Sub-Resep</td>
+                <td class="col-ls"><span class="check-yes"><i data-lucide="check" style="width:15px;height:15px" aria-hidden="true"></i> Otomatis &amp; Cascade</span></td>
+                <td><span class="check-no">Umumnya tidak ada</span></td>
+                <td><span class="check-no">Rumus rawan rusak</span></td>
+              </tr>
+              <tr>
+                <td>Kalkulator Harga Jual &amp; Harga Coret Ojol</td>
+                <td class="col-ls"><span class="check-yes"><i data-lucide="check" style="width:15px;height:15px" aria-hidden="true"></i> 4 Channel + Anti-Boncos</span></td>
+                <td><span class="check-no">Tidak spesifik Ojol</span></td>
+                <td><span class="check-no">Hitung satu-satu</span></td>
+              </tr>
+              <tr>
+                <td>Struk Digital Gambar (PNG) Tanpa Watermark</td>
+                <td class="col-ls"><span class="check-yes"><i data-lucide="check" style="width:15px;height:15px" aria-hidden="true"></i> Termasuk (White-Label)</span></td>
+                <td><span class="check-no">Biasanya wajib langganan</span></td>
+                <td><span class="check-no">Tidak ada</span></td>
+              </tr>
+              <tr>
+                <td>Poster Daftar Menu Kafe (PNG) &amp; Kartu SOP Dapur</td>
+                <td class="col-ls"><span class="check-yes"><i data-lucide="check" style="width:15px;height:15px" aria-hidden="true"></i> 1-Klik Otomatis</span></td>
+                <td><span class="check-no">Tidak ada</span></td>
+                <td><span class="check-no">Desain ulang manual</span></td>
+              </tr>
+              <tr>
+                <td>Jalan 100% Offline Tanpa Kuota &amp; Privasi Resep</td>
+                <td class="col-ls"><span class="check-yes"><i data-lucide="check" style="width:15px;height:15px" aria-hidden="true"></i> 100% Lokal di Perangkat</span></td>
+                <td><span class="check-no">Sering butuh login/cloud</span></td>
+                <td><span class="check-no">Susah dipakai di HP</span></td>
+              </tr>
+              <tr>
+                <td>Biaya Pemakaian</td>
+                <td class="col-ls tabular-nums"><span class="check-yes"><span data-price-label>Rp 20.000</span> Sekali Bayar</span></td>
+                <td class="tabular-nums"><span class="check-no">Rp 50rb&ndash;300rb / bulan</span></td>
+                <td><span class="check-no">Gratis, tapi makan waktu</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Transparent Pricing Section -->
+    <section id="harga" class="section">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Harga Transparan Tanpa Biaya Tersembunyi</p>
+          <h2>Mulai gratis dulu. Upgrade sekali bayar kalau sudah cocok.</h2>
+        </div>
+
+        <div class="grid-2">
+          <!-- Mode Lite -->
+          <div class="pricing-card">
+            <div>
+              <p class="eyebrow" style="color:var(--ink-muted)">Mode Lite</p>
+              <div class="price-amount tabular-nums">Gratis</div>
+              <p style="font-size:13px;color:var(--ink-muted);margin:0 0 20px">Cocok untuk mencoba hitung HPP &amp; cek keamanan harga Ojol dulu.</p>
+
+              <ul class="price-list">
+                <li><i data-lucide="check" style="width:16px;height:16px;color:#047857" aria-hidden="true"></i><span>Dashboard Radar Anti-Boncos &amp; Grafik Tren 7/30 Hari</span></li>
+                <li><i data-lucide="check" style="width:16px;height:16px;color:#047857" aria-hidden="true"></i><span>Hingga 15 Bahan Baku, 1 Sub-Resep, &amp; 3 Menu</span></li>
+                <li><i data-lucide="check" style="width:16px;height:16px;color:#047857" aria-hidden="true"></i><span>Kalkulator HPP, Yield %, Harga Ojol &amp; Poster Daftar Menu</span></li>
+                <li><i data-lucide="check" style="width:16px;height:16px;color:#047857" aria-hidden="true"></i><span>Simulator Promo, Harga Coret, BEP &amp; Ekspansi Staf</span></li>
+                <li><i data-lucide="check" style="width:16px;height:16px;color:#047857" aria-hidden="true"></i><span>Stock Opname &amp; Catatan Waste Bahan Dapur</span></li>
+              </ul>
+            </div>
+
+            <a href="./" class="btn btn-secondary" style="width:100%">Coba Mode Lite Gratis</a>
+          </div>
+
+          <!-- LabaSaji Pro -->
+          <div class="pricing-card featured">
+            <div>
+              <p class="eyebrow">LabaSaji Pro &mdash; Lifetime</p>
+              <div class="price-amount tabular-nums"><span data-price-label>Rp 20.000</span></div>
+              <p style="font-size:13px;color:var(--ink-secondary);margin:0 0 20px" class="tabular-nums">
+                Sekali bayar seumur hidup &bull; Tanpa langganan &bull; Hingga <span data-max-devices>8</span> perangkat.
+              </p>
+
+              <ul class="price-list">
+                <li><i data-lucide="check" style="width:16px;height:16px;color:#047857" aria-hidden="true"></i><span><strong>Unlimited</strong> Bahan Baku, Sub-Resep, &amp; Menu (bebas batas Lite)</span></li>
+                <li><i data-lucide="check" style="width:16px;height:16px;color:#047857" aria-hidden="true"></i><span><strong>Kasir POS Penuh:</strong> Auto-Potong Stok, Shift Laci, QRIS Toko, Kasbon &amp; Amplop Laba</span></li>
+                <li><i data-lucide="check" style="width:16px;height:16px;color:#047857" aria-hidden="true"></i><span><strong>Struk Gambar PNG Tanpa Watermark</strong> + Print Bluetooth Thermal 58mm</span></li>
+                <li><i data-lucide="check" style="width:16px;height:16px;color:#047857" aria-hidden="true"></i><span><strong>Daftar Belanja Otomatis</strong> (Restock 1-klik) &amp; Kalkulator Bundling / Katering</span></li>
+                <li><i data-lucide="check" style="width:16px;height:16px;color:#047857" aria-hidden="true"></i><span><strong>Rapor Bulanan PDF A4 + Kartu SOP Dapur</strong> berlogo usaha sendiri + PIN Kasir 4-Digit</span></li>
+              </ul>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <a href="https://mayar.id/" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="width:100%" data-mayar-link>
+                <span>Beli Lisensi via Mayar (QRIS / E-Wallet)</span>
+                <i data-lucide="arrow-up-right" style="width:16px;height:16px" aria-hidden="true"></i>
+              </a>
+              <a href="./?klaim=1" style="text-align:center;font-size:12px;color:var(--ink-muted);padding:4px">
+                Sudah bayar di Mayar? <strong style="color:var(--brand)">Klaim &amp; Aktifkan Pro di sini</strong>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Honest Local-First Explanation -->
+        <div class="honest-box">
+          <div>
+            <h4>Kenapa bisa <span data-price-label>Rp 20.000</span> sekali bayar tanpa biaya bulanan?</h4>
+            <p>
+              Karena seluruh resep rahasia dan catatan transaksi Anda disimpan <strong>100% lokal di perangkat masing-masing</strong> (jalan offline tanpa kuota &amp; tidak membebani biaya server bulanan).
+            </p>
+          </div>
+          <div>
+            <h4>Bagaimana cara kerja kuota <span data-max-devices>8</span> perangkat?</h4>
+            <p>
+              Data tersimpan mandiri di tiap perangkat (bukan sinkronisasi cloud otomatis). Kuota 8 perangkat berguna saat ganti HP, pakai laptop untuk hitung HPP &amp; HP khusus kasir, atau mengelola lebih dari 1 usaha. Pindah data antar perangkat cukup 1 klik lewat <strong>Backup &amp; Restore JSON</strong>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ Section -->
+    <section id="faq" class="section section-surface">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Pertanyaan yang Sering Ditanyakan</p>
+          <h2>Masih ragu? Ini jawaban jujurnya.</h2>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>
+              <span>Apakah benar bayar sekali saja, tidak ada tagihan bulanan lagi?</span>
+              <i data-lucide="chevron-down" class="faq-chevron" style="width:18px;height:18px" aria-hidden="true"></i>
+            </summary>
+            <p>
+              Ya, 100% sekali bayar. Setelah pembayaran lunas di Mayar (QRIS / E-Wallet / VA), Anda langsung mendapatkan kode lisensi Pro aktif selamanya untuk hingga 8 perangkat tanpa tagihan berulang.
+            </p>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>Apakah resep rahasia &amp; omzet usaha saya aman?</span>
+              <i data-lucide="chevron-down" class="faq-chevron" style="width:18px;height:18px" aria-hidden="true"></i>
+            </summary>
+            <p>
+              Sangat aman. LabaSaji tidak mengunggah resep, daftar harga bahan, maupun data omzet Anda ke server mana pun. Semua data tersimpan di penyimpanan lokal browser/HP Anda sendiri.
+            </p>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>Bagaimana kalau HP saya rusak, hilang, atau mau pindah ke HP baru?</span>
+              <i data-lucide="chevron-down" class="faq-chevron" style="width:18px;height:18px" aria-hidden="true"></i>
+            </summary>
+            <p>
+              Gunakan tombol <strong>Backup ke WA / Drive</strong> (tersedia langsung di Pengaturan, Dashboard, dan layar Tutup Toko) untuk menyimpan file cadangan <code>.json</code> ke chat WA sendiri atau Google Drive. Di HP baru, cukup aktifkan kode lisensi Anda lalu Restore file backup tersebut dalam 5 detik.
+            </p>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>Apakah LabaSaji resmi terhubung langsung dengan GoFood / GrabFood / ShopeeFood?</span>
+              <i data-lucide="chevron-down" class="faq-chevron" style="width:18px;height:18px" aria-hidden="true"></i>
+            </summary>
+            <p>
+              LabaSaji adalah alat bantu hitung dan pencatatan operasional independen (bukan aplikasi resmi milik Gojek, Grab, atau Shopee). Tarif komisi Ojol bawaan adalah estimasi awal dan bisa Anda ubah kapan saja di Pengaturan sesuai kontrak merchant Anda.
+            </p>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>Apakah bisa dipakai di HP Android, iPhone, dan Laptop tanpa install dari Play Store?</span>
+              <i data-lucide="chevron-down" class="faq-chevron" style="width:18px;height:18px" aria-hidden="true"></i>
+            </summary>
+            <p>
+              Bisa! LabaSaji adalah Progressive Web App (PWA). Cukup buka lewat Chrome (Android/Laptop) atau Safari (iPhone), lalu klik <strong>Pasang ke Layar Utama</strong> agar tampil seperti aplikasi asli dan bisa dibuka tanpa internet.
+            </p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Final CTA Banner -->
+    <section class="section">
+      <div class="container">
+        <div class="final-cta">
+          <h2>Jangan Tunggu Akhir Bulan Baru Sadar Margin Tipis.</h2>
+          <p>
+            Coba langsung dengan 1-klik data contoh Kedai Kopi, Rice Bowl, atau Bakery sekarang &mdash; gratis, tanpa daftar akun, langsung jalan di browser Anda.
+          </p>
+          <div class="final-cta-actions">
+            <a href="./" class="btn btn-white">
+              <span>Coba Demo Gratis Sekarang</span>
+              <i data-lucide="arrow-right" style="width:16px;height:16px" aria-hidden="true"></i>
+            </a>
+            <a href="https://mayar.id/" target="_blank" rel="noopener noreferrer" class="btn btn-outline-white tabular-nums" data-mayar-link>
+              <span>Beli LabaSaji Pro &mdash; <span data-price-label>Rp 20.000</span></span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>
+        <strong style="color:var(--ink)">LabaSaji</strong> &mdash; Aplikasi Anti-Boncos &amp; Kalkulator HPP UMKM Kuliner Indonesia.
+      </div>
+      <div class="footer-links">
+        <a href="./">Buka Aplikasi</a>
+        <a href="./?klaim=1">Klaim Lisensi Pro</a>
+        <a id="promo-support-link" href="mailto:support@labasaji.my.id">Bantuan</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { APP_CONFIG, getSupportContactMeta } from './js/config.js';
+
+    // Sync price, device quota, Mayar checkout URL, and support contact dynamically from js/config.js
+    document.querySelectorAll('[data-price-label]').forEach((el) => {
+      el.textContent = APP_CONFIG.PRICE_LABEL || 'Rp 20.000';
+    });
+    document.querySelectorAll('[data-max-devices]').forEach((el) => {
+      el.textContent = String(APP_CONFIG.MAX_DEVICES || 8);
+    });
+    document.querySelectorAll('[data-mayar-link]').forEach((a) => {
+      a.href = APP_CONFIG.MAYAR_CHECKOUT_URL || 'https://mayar.id/';
+    });
+
+    const support = getSupportContactMeta();
+    const supportLink = document.getElementById('promo-support-link');
+    if (supportLink && support?.href) {
+      supportLink.href = support.href;
+      supportLink.textContent = support.label || 'Bantuan';
+      if (support.type === 'whatsapp') {
+        supportLink.target = '_blank';
+        supportLink.rel = 'noopener noreferrer';
+      }
+    }
+
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      window.lucide.createIcons();
+    } else {
+      window.addEventListener('DOMContentLoaded', () => {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      });
+    }
+  </script>
+</body>
+</html>
